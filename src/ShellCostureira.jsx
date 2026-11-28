@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   ArrowLeft,
+  Camera,
   Check,
   ChevronDown,
   ChevronRight,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "./contexts/AuthContext";
 import { usePedidosCostureira } from "./hooks/usePedidosCostureira";
+import { useProvadorTecidos } from "./hooks/useProvadorTecidos";
 import { BRASS, CANVAS, DESC_CAMPOS, INK, LINE, MEDIDA_LABELS, STATUS, STATUS_STYLE, STATUS_TECIDO, TEXT_MUTED, inputStyle, rotuloMedida } from "./lib/constants";
 import { diasAte, fmtData } from "./lib/helpers";
 import { imprimirComNome } from "./lib/imprimirFicha";
@@ -284,9 +286,62 @@ function DetalhePedidoCostureira({ pedido: p, onVoltar, onAtualizarStatus, onAtu
 export default function ShellCostureira() {
   const { sair, perfil } = useAuth();
   const { pedidos, loading, erro, atualizarStatus, atualizarStatusTecido, atualizarObservacao, atualizarMedida } = usePedidosCostureira();
+  const { tecidos: tecidosProvador, adicionar: adicionarTecidoProvador, atualizar: atualizarTecidoProvador, remover: removerTecidoProvador } = useProvadorTecidos();
+  const [pagina, setPagina] = useState("pedidos");
   const [busca, setBusca] = useState("");
   const [selecionado, setSelecionado] = useState(null);
   const [pedidoFicha, setPedidoFicha] = useState(null);
+
+  // Provador de Tecidos como "cola" visual — pedido do Tales
+  // (28/11/2026): ela precisa ver como é cada colarinho/punho/etc. na
+  // hora de costurar, não só o nome escrito na ficha. Mesma ponte já
+  // usada no Shell do dono e no do Deivid: o iframe fala por
+  // postMessage pra ler/gravar o mostruário compartilhado no Supabase.
+  const provadorStateRef = useRef(null);
+  provadorStateRef.current = {
+    tecidos: tecidosProvador,
+    adicionar: adicionarTecidoProvador,
+    atualizar: atualizarTecidoProvador,
+    remover: removerTecidoProvador,
+  };
+  useEffect(() => {
+    async function onMensagemProvador(e) {
+      if (e.origin !== window.location.origin) return;
+      const m = e.data;
+      if (!m || typeof m !== "object" || m.source !== "provador-schuck") return;
+      if (m.type === "provador:ping") {
+        try {
+          e.source.postMessage({ source: "sistema-alfaiataria", type: "provador:pong" }, "*");
+        } catch {
+          // iframe fechado/trocado entre o ping e a resposta — sem problema
+        }
+        return;
+      }
+      const reply = (extra) => {
+        try {
+          e.source.postMessage({ source: "sistema-alfaiataria", type: m.type + ":result", reqId: m.reqId, ...extra }, "*");
+        } catch {
+          // idem
+        }
+      };
+      const st = provadorStateRef.current;
+      try {
+        if (m.type === "provador:list") reply({ fabrics: st.tecidos });
+        else if (m.type === "provador:add") reply({ fabric: await st.adicionar(m.payload) });
+        else if (m.type === "provador:update") {
+          await st.atualizar(m.payload.id, m.payload.patch);
+          reply({});
+        } else if (m.type === "provador:remove") {
+          await st.remover(m.payload.id);
+          reply({});
+        }
+      } catch (err) {
+        reply({ error: err?.message || "erro desconhecido" });
+      }
+    }
+    window.addEventListener("message", onMensagemProvador);
+    return () => window.removeEventListener("message", onMensagemProvador);
+  }, []);
 
   const todosAbertos = useMemo(() => pedidos.filter((p) => !p.status.startsWith("Entregue") && p.status !== "Doação"), [pedidos]);
 
@@ -333,6 +388,49 @@ export default function ShellCostureira() {
         </div>
       )}
 
+      <div className="px-5 pt-4 flex items-center gap-1" style={{ background: INK }}>
+        <button
+          onClick={() => {
+            setPagina("pedidos");
+            setSelecionado(null);
+          }}
+          className="flex items-center gap-1.5"
+          style={{
+            background: pagina === "pedidos" ? CANVAS : "transparent",
+            color: pagina === "pedidos" ? INK : "#A9B4C0",
+            padding: "8px 14px",
+            borderRadius: "8px 8px 0 0",
+            fontWeight: 600,
+            fontSize: 13,
+          }}
+        >
+          <Ruler size={14} /> Pedidos
+        </button>
+        <button
+          onClick={() => setPagina("provador")}
+          className="flex items-center gap-1.5"
+          style={{
+            background: pagina === "provador" ? CANVAS : "transparent",
+            color: pagina === "provador" ? INK : "#A9B4C0",
+            padding: "8px 14px",
+            borderRadius: "8px 8px 0 0",
+            fontWeight: 600,
+            fontSize: 13,
+          }}
+        >
+          <Camera size={14} /> Provador de Tecidos
+        </button>
+      </div>
+
+      {pagina === "provador" && (
+        <div className="max-w-3xl mx-auto px-5 py-6">
+          <div style={{ height: "calc(100vh - 230px)", minHeight: 480, borderRadius: 10, overflow: "hidden", border: `1px solid ${LINE}` }}>
+            <iframe src="/provador/index.html" title="Provador de Tecidos" style={{ width: "100%", height: "100%", border: "none" }} />
+          </div>
+        </div>
+      )}
+
+      {pagina === "pedidos" && (
       <div className="max-w-3xl mx-auto px-5 py-6">
         {pedidoAberto ? (
           <DetalhePedidoCostureira
@@ -381,6 +479,7 @@ export default function ShellCostureira() {
           </>
         )}
       </div>
+      )}
 
       {pedidoFicha && <FichaOverlay pedido={pedidoFicha} nomeCosteira={perfil?.nome || "Produção"} onFechar={() => setPedidoFicha(null)} />}
     </div>
