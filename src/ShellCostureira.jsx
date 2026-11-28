@@ -425,7 +425,7 @@ export default function ShellCostureira() {
       {pagina === "provador" && (
         <div className="max-w-3xl mx-auto px-5 py-6">
           <div style={{ height: "calc(100vh - 230px)", minHeight: 480, borderRadius: 10, overflow: "hidden", border: `1px solid ${LINE}` }}>
-            <iframe src="/provador/index.html" title="Provador de Tecidos" style={{ width: "100%", height: "100%", border: "none" }} />
+            <iframe src="/provador/index.html?peca=camisa&somente=camisa" title="Provador de Tecidos" style={{ width: "100%", height: "100%", border: "none" }} />
           </div>
         </div>
       )}

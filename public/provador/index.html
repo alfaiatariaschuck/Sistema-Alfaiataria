@@ -1650,6 +1650,13 @@ const QP = new URLSearchParams(location.search);
 const ATTACH_PECA = QP.get('peca');
 const ATTACH_MODE = QP.get('attach')==='1';
 if(ATTACH_PECA && PECAS[ATTACH_PECA]) S.model = PECAS[ATTACH_PECA].ult;
+/* ?somente=camisa — login da costureira (só precisa de referência de
+   camisa, nunca de blazer): esconde o seletor de peça pra travar nela. */
+const SOMENTE_PECA = QP.get('somente');
+if(SOMENTE_PECA && PECAS[SOMENTE_PECA]){
+  const seg = document.querySelector('.seg');
+  if(seg) seg.hidden = true;
+}
 function enableAttachUI(){
   const box = $('rs-copy').parentElement;
   const b = document.createElement('button');
