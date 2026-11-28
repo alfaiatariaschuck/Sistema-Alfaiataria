@@ -8,7 +8,7 @@ import { supabase } from "../supabaseClient";
 // enxerga os próprios pedidos liberados), essa tela nem pede esses
 // campos, então eles nunca chegam a trafegar até o navegador dela.
 const SELECT_COSTUREIRA =
-  "id, cliente_id, vendedor, data_pedido, previsao_entrega, quantidade, status, recompra, medidas_novas, medidas, observacoes, observacoes_costureira, status_tecido, clientes(nome), tecidos(codigo, qtd, numero, pesponto, colarinho, colarinho_obs, punho, monograma, manga, vista)";
+  "id, cliente_id, vendedor, data_pedido, previsao_entrega, quantidade, qt_entregue, status, recompra, medidas_novas, medidas, observacoes, observacoes_costureira, status_tecido, clientes(nome), tecidos(codigo, qtd, numero, pesponto, colarinho, colarinho_obs, punho, monograma, manga, vista)";
 
 function rowParaPedidoCostureira(row) {
   return {
@@ -19,6 +19,7 @@ function rowParaPedidoCostureira(row) {
     dataPedido: row.data_pedido,
     previsaoEntrega: row.previsao_entrega || "",
     quantidade: row.quantidade,
+    qtEntregue: row.qt_entregue,
     status: row.status,
     recompra: !!row.recompra,
     medidasNovas: !!row.medidas_novas,
@@ -70,6 +71,13 @@ export function usePedidosCostureira() {
     await supabase.from("pedidos").update({ status }).eq("id", id);
   }
 
+  // Ela confere o tecido na própria mesa de trabalho, faz sentido ser
+  // quem marca se já chegou completo, parcial ou se ainda está esperando.
+  async function atualizarStatusTecido(id, statusTecido) {
+    setPedidos((prev) => prev.map((p) => (p.id === id ? { ...p, statusTecido } : p)));
+    await supabase.from("pedidos").update({ status_tecido: statusTecido }).eq("id", id);
+  }
+
   async function atualizarObservacao(id, texto) {
     setPedidos((prev) => prev.map((p) => (p.id === id ? { ...p, observacoesCostureira: texto } : p)));
     await supabase.from("pedidos").update({ observacoes_costureira: texto }).eq("id", id);
@@ -90,6 +98,7 @@ export function usePedidosCostureira() {
     erro,
     recarregar,
     atualizarStatus,
+    atualizarStatusTecido,
     atualizarObservacao,
     atualizarMedida,
   };

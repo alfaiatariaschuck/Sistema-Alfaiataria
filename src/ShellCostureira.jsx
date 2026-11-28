@@ -1,13 +1,16 @@
 import React, { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, FileText, LogOut, Pencil, Printer, Ruler, Search, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, FileText, LogOut, Pencil, Printer, Ruler, Search, X } from "lucide-react";
 import { useAuth } from "./contexts/AuthContext";
 import { usePedidosCostureira } from "./hooks/usePedidosCostureira";
 import { BRASS, CANVAS, DESC_CAMPOS, INK, LINE, MEDIDA_LABELS, STATUS, STATUS_STYLE, STATUS_TECIDO, TEXT_MUTED, inputStyle, rotuloMedida } from "./lib/constants";
-import { fmtData } from "./lib/helpers";
+import { diasAte, fmtData } from "./lib/helpers";
 import { imprimirComNome } from "./lib/imprimirFicha";
 import { Card, Empty, Pill } from "./components/ui";
 import FichaPedidoVisual from "./components/FichaPedidoVisual";
+
+const VERMELHO = "#9C4A1E";
+const DIAS_LIMITE = 50;
 
 // Mesma ficha que o Tales manda pra ela imprimir/salvar em PDF —
 // ela pediu pra ver e imprimir exatamente esse formato, não um resumo
@@ -86,12 +89,15 @@ function EditorMedidas({ medidas, onAlterar }) {
   );
 }
 
-// Linha compacta da lista — mesmo espírito da tela de Pedidos do Tales:
-// só o essencial pra bater o olho (cliente, prazo, status), uma linha
-// por pedido, pra não virar uma rolagem gigante quando tiver muitos
-// liberados. Clique abre o detalhe completo.
-function LinhaPedido({ pedido: p, onAbrir }) {
+// Linha compacta da lista — igual à tela de Pedidos do Tales (pedido
+// dele, 28/11/2026: "importante aparecer pra ela exatamente isso"),
+// uma linha por pedido, pra não virar uma rolagem gigante quando tiver
+// muitos liberados. Clique abre o detalhe completo; o status do
+// tecido tem dropdown próprio porque é ela quem confere na mesa dela.
+function LinhaPedido({ pedido: p, onAbrir, onAtualizarStatusTecido }) {
   const tecidoInfo = STATUS_TECIDO.find((s) => s.valor === p.statusTecido) || STATUS_TECIDO[0];
+  const diasAberto = p.dataPedido ? -diasAte(p.dataPedido) : 0;
+  const atrasado = diasAberto > DIAS_LIMITE;
   return (
     <div
       role="button"
@@ -103,17 +109,56 @@ function LinhaPedido({ pedido: p, onAbrir }) {
           onAbrir();
         }
       }}
-      className="w-full flex items-center justify-between px-5 py-3.5 text-left cursor-pointer"
-      style={{ borderBottom: `1px solid ${LINE}`, background: tecidoInfo.bg === "transparent" ? "#FFF" : tecidoInfo.bg }}
+      className="w-full flex items-center justify-between px-5 py-3.5 text-left cursor-pointer flex-wrap gap-2"
+      style={{ borderBottom: `1px solid ${LINE}` }}
     >
       <div>
-        <div style={{ fontWeight: 600, fontSize: 14 }}>{p.cliente || "Sem nome"}</div>
-        <div style={{ fontSize: 12, color: TEXT_MUTED }}>
-          Pedido {fmtData(p.dataPedido)} · Qtd {p.quantidade}
-          {p.previsaoEntrega ? ` · Entrega ${fmtData(p.previsaoEntrega)}` : ""}
+        <div className="flex items-center gap-1.5">
+          {atrasado && (
+            <span title={`${diasAberto} dias desde o pedido — mais de ${DIAS_LIMITE} dias sem entregar`} style={{ color: VERMELHO }}>
+              <AlertTriangle size={14} />
+            </span>
+          )}
+          <span style={{ fontWeight: 600, fontSize: 14, color: atrasado ? VERMELHO : undefined }}>{p.cliente || "Sem nome"}</span>
+          {p.recompra && (
+            <span style={{ color: "#A9793E", fontSize: 12 }} title="Cliente recompra">
+              ↻
+            </span>
+          )}
         </div>
+        <div style={{ fontSize: 12, color: TEXT_MUTED }}>Pedido {fmtData(p.dataPedido)}</div>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-3">
+        <span className="fx-mono" style={{ fontSize: 12, color: TEXT_MUTED }}>
+          {parseFloat(p.quantidade) || 0} un · entregue {parseFloat(p.qtEntregue) || 0} · saldo{" "}
+          {Math.max(0, (parseFloat(p.quantidade) || 0) - (parseFloat(p.qtEntregue) || 0))}
+        </span>
+        <Pill text={`${diasAberto}d em produção`} style={{ bg: atrasado ? "#F6E3D9" : "#EDEAE0", fg: atrasado ? VERMELHO : TEXT_MUTED }} />
+        <select
+          value={p.statusTecido || "aguardando"}
+          onClick={(e) => e.stopPropagation()}
+          onChange={(e) => {
+            e.stopPropagation();
+            onAtualizarStatusTecido(p.id, e.target.value);
+          }}
+          title="Status do tecido — marque quando conferir"
+          style={{
+            padding: "6px 10px",
+            borderRadius: 6,
+            border: "none",
+            background: tecidoInfo.bg === "transparent" ? "#EDEAE0" : tecidoInfo.bg,
+            color: tecidoInfo.fg,
+            fontWeight: 600,
+            fontSize: 12,
+            flexShrink: 0,
+          }}
+        >
+          {STATUS_TECIDO.map((s) => (
+            <option key={s.valor} value={s.valor}>
+              {s.label}
+            </option>
+          ))}
+        </select>
         <Pill text={p.status} style={STATUS_STYLE[p.status]} />
         <ChevronRight size={16} color={TEXT_MUTED} />
       </div>
@@ -220,7 +265,7 @@ function DetalhePedidoCostureira({ pedido: p, onVoltar, onAtualizarStatus, onAtu
 // trabalha aqui, quanto a Schuck fatura) nunca chega nessa tela.
 export default function ShellCostureira() {
   const { sair, perfil } = useAuth();
-  const { pedidos, loading, erro, atualizarStatus, atualizarObservacao, atualizarMedida } = usePedidosCostureira();
+  const { pedidos, loading, erro, atualizarStatus, atualizarStatusTecido, atualizarObservacao, atualizarMedida } = usePedidosCostureira();
   const [busca, setBusca] = useState("");
   const [selecionado, setSelecionado] = useState(null);
   const [pedidoFicha, setPedidoFicha] = useState(null);
@@ -289,7 +334,7 @@ export default function ShellCostureira() {
             {abertos.length > 0 && (
               <Card style={{ padding: 0, overflow: "hidden" }}>
                 {abertos.map((p) => (
-                  <LinhaPedido key={p.id} pedido={p} onAbrir={() => setSelecionado(p.id)} />
+                  <LinhaPedido key={p.id} pedido={p} onAbrir={() => setSelecionado(p.id)} onAtualizarStatusTecido={atualizarStatusTecido} />
                 ))}
               </Card>
             )}
