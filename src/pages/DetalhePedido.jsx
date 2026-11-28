@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { CheckCircle2, Clock, Printer, RefreshCw, Save, Trash2, Undo2 } from "lucide-react";
+import { CheckCircle2, Clock, Lock, Printer, RefreshCw, Save, Trash2, Undo2, Unlock } from "lucide-react";
 import { Card, Field, Pill } from "../components/ui";
 import { CampoDescricao } from "../components/CampoComOpcoes";
 import { CampoPagamento } from "../components/CampoPagamento";
@@ -480,6 +480,37 @@ export default function DetalhePedido({
                   ))}
                 </select>
               </Field>
+              <div
+                className="flex items-center justify-between flex-wrap gap-2 mb-4 mt-2"
+                style={{ background: p.liberadoProducao ? "#DCEBDD" : "#F3EEDF", borderRadius: 8, padding: "10px 12px" }}
+              >
+                <div className="flex items-center gap-2">
+                  {p.liberadoProducao ? <Unlock size={15} color="#2C6E31" /> : <Lock size={15} color={BRASS} />}
+                  <div>
+                    <div style={{ fontSize: 12.5, fontWeight: 600, color: p.liberadoProducao ? "#2C6E31" : INK_SOFT }}>
+                      {p.liberadoProducao ? `Liberado para ${p.costureira || "Fabiana"}` : "Ainda não liberado pra produção"}
+                    </div>
+                    <div style={{ fontSize: 10.5, color: TEXT_MUTED }}>
+                      {p.liberadoProducao
+                        ? `${p.costureira || "Fabiana"} já enxerga esse pedido no login dela.`
+                        : "No login dela, ela não vê esse pedido até você liberar."}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  onClick={() => set("liberadoProducao", !p.liberadoProducao)}
+                  style={{
+                    background: p.liberadoProducao ? "#9C4A1E" : "#2C6E31",
+                    color: "#FFF",
+                    padding: "7px 14px",
+                    borderRadius: 6,
+                    fontSize: 12,
+                    fontWeight: 600,
+                  }}
+                >
+                  {p.liberadoProducao ? "Bloquear de novo" : "Liberar para produção"}
+                </button>
+              </div>
               <div className="fx-serif mb-2" style={{ fontSize: 13, fontWeight: 600 }}>
                 Pagamento à {p.costureira || "Fabiana"}
               </div>
@@ -756,6 +787,11 @@ export default function DetalhePedido({
         <Field label="Observações">
           <textarea style={{ ...inputStyle, minHeight: 70 }} value={p.observacoes || ""} onChange={(e) => set("observacoes", e.target.value)} />
         </Field>
+        {p.observacoesCostureira && (
+          <div className="mt-3 p-3" style={{ background: "#F3EEDF", borderRadius: 8, fontSize: 12.5 }}>
+            <strong>Nota de {p.costureira || "Fabiana"}:</strong> {p.observacoesCostureira}
+          </div>
+        )}
       </Card>
 
       <Card style={{ padding: 20 }} className="mt-6">

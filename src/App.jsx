@@ -5,6 +5,7 @@ import Login from "./pages/Login";
 import Shell from "./Shell";
 import ShellVendedor from "./ShellVendedor";
 import ShellProducao from "./ShellProducao";
+import ShellCostureira from "./ShellCostureira";
 import AcompanharPedido from "./pages/AcompanharPedido";
 
 function Gate() {
@@ -22,6 +23,7 @@ function Gate() {
 
   if (perfil?.papel === "vendedor") return <ShellVendedor />;
   if (perfil?.papel === "producao") return <ShellProducao />;
+  if (perfil?.papel === "costureira") return <ShellCostureira />;
 
   return <Shell />;
 }

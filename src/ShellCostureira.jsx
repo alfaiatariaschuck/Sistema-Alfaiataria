@@ -1,0 +1,215 @@
+import React, { useMemo, useState } from "react";
+import { Check, ChevronDown, ChevronUp, LogOut, Pencil, Ruler, Search } from "lucide-react";
+import { useAuth } from "./contexts/AuthContext";
+import { usePedidosCostureira } from "./hooks/usePedidosCostureira";
+import { BRASS, CANVAS, DESC_CAMPOS, INK, LINE, MEDIDA_LABELS, STATUS, STATUS_TECIDO, TEXT_MUTED, inputStyle, rotuloMedida } from "./lib/constants";
+import { fmtData } from "./lib/helpers";
+import { Card, Empty } from "./components/ui";
+
+// Ela produz, não entrega nem cobra — essas etapas ficam de fora da
+// lista (mesmo princípio já usado pro Ícaro em ShellProducao: quem
+// marca "Entregue" é sempre o Tales).
+const STATUS_COSTUREIRA = STATUS.filter((s) => !s.startsWith("Entregue") && s !== "Doação");
+
+// Mesmas características por camisa já lançadas pelo Tales — aqui só
+// leitura (quem define é a ficha do pedido, não a produção).
+function CaracteristicasTecido({ tecido }) {
+  const itens = DESC_CAMPOS.map((c) => (tecido[c.campo] ? `${c.label}: ${tecido[c.campo]}` : null)).filter(Boolean);
+  if (itens.length === 0) return <div style={{ fontSize: 11, color: TEXT_MUTED }}>Sem características lançadas.</div>;
+  return (
+    <div className="grid gap-1" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
+      {itens.map((texto, i) => (
+        <div key={i} className="fx-mono" style={{ fontSize: 11.5, color: INK }}>
+          {texto}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ResumoMedidas({ medidas }) {
+  const campos = MEDIDA_LABELS.filter((l) => medidas?.[l]);
+  if (campos.length === 0) return <div style={{ fontSize: 11, color: TEXT_MUTED }}>Sem medidas lançadas ainda.</div>;
+  return (
+    <div className="grid gap-1" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))" }}>
+      {campos.map((l) => (
+        <div key={l} className="fx-mono" style={{ fontSize: 11.5, color: TEXT_MUTED }}>
+          {rotuloMedida(l)}: <strong style={{ color: INK }}>{medidas[l]} cm</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function EditorMedidas({ medidas, onAlterar }) {
+  return (
+    <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))" }}>
+      {MEDIDA_LABELS.map((l) => (
+        <div key={l}>
+          <div style={{ fontSize: 10, color: TEXT_MUTED, marginBottom: 2 }}>{rotuloMedida(l)}</div>
+          <input style={{ ...inputStyle, padding: "5px 8px", fontSize: 12 }} defaultValue={medidas?.[l] || ""} onBlur={(e) => onAlterar(l, e.target.value)} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// App enxuto pra costureira: só os pedidos de camisa JÁ LIBERADOS pelo
+// Tales, e só os dela — nada de valor, pagamento, dado de outra
+// costureira, comparação de desempenho ou número consolidado do
+// negócio. Ela avança o status de produção, corrige medida se
+// precisar, e escreve a observação dela — o resto (preço, quem mais
+// trabalha aqui, quanto a Schuck fatura) nunca chega nessa tela.
+export default function ShellCostureira() {
+  const { sair, perfil } = useAuth();
+  const { pedidos, loading, erro, atualizarStatus, atualizarObservacao, atualizarMedida } = usePedidosCostureira();
+  const [busca, setBusca] = useState("");
+  const [expandido, setExpandido] = useState(null);
+  const [editandoMedidas, setEditandoMedidas] = useState(null);
+
+  const abertos = useMemo(
+    () =>
+      pedidos
+        .filter((p) => !p.status.startsWith("Entregue") && p.status !== "Doação")
+        .filter((p) => p.cliente.toLowerCase().includes(busca.toLowerCase()))
+        .sort((a, b) => (a.dataPedido || "").localeCompare(b.dataPedido || "")),
+    [pedidos, busca]
+  );
+
+  return (
+    <div style={{ background: CANVAS, minHeight: "100vh", fontFamily: "'Inter', sans-serif", color: INK }}>
+      <div style={{ background: INK }} className="px-5 py-4 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Ruler size={18} color={BRASS} />
+          <span className="fx-serif" style={{ color: "#F0EEEA", fontSize: 16, fontWeight: 600 }}>
+            Schuck — Produção Camisaria
+          </span>
+          <span style={{ color: "#8593A3", fontSize: 12 }}>· {perfil?.nome || "Produção"}</span>
+        </div>
+        <button onClick={sair} className="flex items-center gap-1.5" style={{ color: "#A9B4C0", fontSize: 13, fontWeight: 500 }}>
+          <LogOut size={14} /> Sair
+        </button>
+      </div>
+
+      {erro && (
+        <div className="px-5 py-3" style={{ background: "#F6E3D9", color: "#9C4A1E", fontSize: 13, fontWeight: 600 }}>
+          Não consegui carregar os pedidos ({erro}). Avisa o Tales — provavelmente falta rodar uma atualização no banco.
+        </div>
+      )}
+
+      <div className="max-w-3xl mx-auto px-5 py-6">
+        <div className="flex items-center gap-2 mb-4" style={{ ...inputStyle, maxWidth: 320, padding: "6px 10px" }}>
+          <Search size={14} color={TEXT_MUTED} />
+          <input
+            placeholder="Buscar cliente…"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            style={{ border: "none", outline: "none", background: "transparent", width: "100%", fontSize: 14 }}
+          />
+        </div>
+
+        {loading && <div style={{ fontSize: 13, color: TEXT_MUTED }}>Carregando…</div>}
+        {!loading && abertos.length === 0 && (
+          <Card style={{ padding: 20 }}>
+            <Empty texto="Nenhum pedido liberado pra você no momento." />
+          </Card>
+        )}
+
+        <div className="flex flex-col gap-4">
+          {abertos.map((p) => {
+            const aberto = expandido === p.id;
+            const tecidoInfo = STATUS_TECIDO.find((s) => s.valor === p.statusTecido) || STATUS_TECIDO[0];
+            return (
+              <Card key={p.id} style={{ padding: 18 }}>
+                <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
+                  <span style={{ fontWeight: 600, fontSize: 15 }}>{p.cliente || "Sem nome"}</span>
+                  <span
+                    className="fx-mono"
+                    style={{ fontSize: 10.5, fontWeight: 700, padding: "3px 8px", borderRadius: 999, background: tecidoInfo.bg, color: tecidoInfo.fg }}
+                  >
+                    {tecidoInfo.label}
+                  </span>
+                </div>
+                <div style={{ fontSize: 12, color: TEXT_MUTED }} className="mb-3">
+                  Pedido {fmtData(p.dataPedido)} · Qtd {p.quantidade}
+                  {p.previsaoEntrega ? ` · Entrega prevista ${fmtData(p.previsaoEntrega)}` : ""}
+                </div>
+
+                <div className="mb-3">
+                  <div style={{ fontSize: 11, color: TEXT_MUTED, marginBottom: 4 }}>Etapa</div>
+                  <select style={inputStyle} value={p.status} onChange={(e) => atualizarStatus(p.id, e.target.value)}>
+                    {STATUS_COSTUREIRA.map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="mb-2">
+                  <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Tecido e características</div>
+                  {p.tecidos.length === 0 && <div style={{ fontSize: 11, color: TEXT_MUTED }}>Nenhum tecido lançado ainda.</div>}
+                  {p.tecidos.map((t, i) => (
+                    <div key={i} className="mb-2 pb-2" style={{ borderBottom: i < p.tecidos.length - 1 ? `1px solid ${LINE}` : "none" }}>
+                      <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 2 }}>
+                        {t.codigo || "—"} · Qtd {t.qtd}
+                        {t.numero ? ` · ${t.numero}` : ""}
+                      </div>
+                      <CaracteristicasTecido tecido={t} />
+                    </div>
+                  ))}
+                </div>
+
+                {p.observacoes && (
+                  <div className="mb-3 p-3" style={{ background: "#F3EEDF", borderRadius: 6, fontSize: 12 }}>
+                    <strong>Nota do Tales:</strong> {p.observacoes}
+                  </div>
+                )}
+
+                <button onClick={() => setExpandido(aberto ? null : p.id)} className="w-full flex items-center justify-between py-1.5">
+                  <span style={{ fontSize: 12, color: BRASS, fontWeight: 600 }}>{aberto ? "Ocultar medidas e observação" : "Ver medidas e observação"}</span>
+                  {aberto ? <ChevronUp size={14} color={BRASS} /> : <ChevronDown size={14} color={BRASS} />}
+                </button>
+
+                {aberto && (
+                  <div className="pt-3">
+                    <div className="flex items-center justify-between mb-1">
+                      <div style={{ fontSize: 11, fontWeight: 600, color: TEXT_MUTED }}>Medidas</div>
+                      <button
+                        onClick={() => setEditandoMedidas(editandoMedidas === p.id ? null : p.id)}
+                        className="flex items-center gap-1"
+                        style={{ color: BRASS, fontSize: 11, fontWeight: 600 }}
+                      >
+                        {editandoMedidas === p.id ? (
+                          <>
+                            <Check size={12} /> Concluir edição
+                          </>
+                        ) : (
+                          <>
+                            <Pencil size={12} /> Editar medidas
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    {editandoMedidas === p.id ? (
+                      <EditorMedidas medidas={p.medidas} onAlterar={(label, valor) => atualizarMedida(p.id, label, valor)} />
+                    ) : (
+                      <ResumoMedidas medidas={p.medidas} />
+                    )}
+                    <div className="mt-3">
+                      <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Sua observação</div>
+                      <textarea
+                        style={{ ...inputStyle, minHeight: 70 }}
+                        placeholder="Escreva aqui — o Tales vê essa nota no pedido dele"
+                        defaultValue={p.observacoesCostureira}
+                        onBlur={(e) => atualizarObservacao(p.id, e.target.value)}
+                      />
+                    </div>
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
