@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { AlertTriangle, CalendarClock, ChevronRight, Search } from "lucide-react";
+import { AlertTriangle, CalendarClock, ChevronRight, Lock, Search, Unlock } from "lucide-react";
 import { Card, Empty, PageTitle, Pill } from "../components/ui";
 import { FiltroStatusMulti } from "../components/FiltroStatusMulti";
 import { LINE, STATUS, STATUS_STYLE, STATUS_TECIDO, TEXT_MUTED, inputStyle } from "../lib/constants";
@@ -244,6 +244,22 @@ export default function Pedidos({ pedidos, selecionado, setSelecionado, titulo =
                 ))}
               </select>
               <Pill text={p.status} style={STATUS_STYLE[p.status]} />
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  acoes.onCampo(p.id, "liberadoProducao", !p.liberadoProducao);
+                }}
+                title={p.liberadoProducao ? `Liberado pra ${p.costureira || "Fabiana"} — clique pra trancar` : "Bloqueado — clique pra liberar pra produção"}
+                style={{
+                  background: p.liberadoProducao ? "#DCEBDD" : "#EDEAE0",
+                  color: p.liberadoProducao ? "#2C6E31" : TEXT_MUTED,
+                  padding: 6,
+                  borderRadius: 6,
+                  flexShrink: 0,
+                }}
+              >
+                {p.liberadoProducao ? <Unlock size={14} /> : <Lock size={14} />}
+              </button>
               <ChevronRight size={16} color={TEXT_MUTED} />
             </div>
           </div>
