@@ -1,12 +1,30 @@
 import React, { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, FileText, LogOut, Pencil, Printer, Ruler, Search, X } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  ClipboardList,
+  FileText,
+  LogOut,
+  PackageCheck,
+  Pencil,
+  Printer,
+  Ruler,
+  Search,
+  Shirt,
+  Timer,
+  X,
+} from "lucide-react";
 import { useAuth } from "./contexts/AuthContext";
 import { usePedidosCostureira } from "./hooks/usePedidosCostureira";
 import { BRASS, CANVAS, DESC_CAMPOS, INK, LINE, MEDIDA_LABELS, STATUS, STATUS_STYLE, STATUS_TECIDO, TEXT_MUTED, inputStyle, rotuloMedida } from "./lib/constants";
 import { diasAte, fmtData } from "./lib/helpers";
 import { imprimirComNome } from "./lib/imprimirFicha";
-import { Card, Empty, Pill } from "./components/ui";
+import { Card, Empty, Pill, StatCard } from "./components/ui";
 import FichaPedidoVisual from "./components/FichaPedidoVisual";
 
 const VERMELHO = "#9C4A1E";
@@ -270,14 +288,27 @@ export default function ShellCostureira() {
   const [selecionado, setSelecionado] = useState(null);
   const [pedidoFicha, setPedidoFicha] = useState(null);
 
+  const todosAbertos = useMemo(() => pedidos.filter((p) => !p.status.startsWith("Entregue") && p.status !== "Doação"), [pedidos]);
+
   const abertos = useMemo(
     () =>
-      pedidos
-        .filter((p) => !p.status.startsWith("Entregue") && p.status !== "Doação")
+      todosAbertos
         .filter((p) => p.cliente.toLowerCase().includes(busca.toLowerCase()))
         .sort((a, b) => (a.dataPedido || "").localeCompare(b.dataPedido || "")),
-    [pedidos, busca]
+    [todosAbertos, busca]
   );
+
+  // Mesmas informações que já aparecem pra ele (Tales, 28/11/2026:
+  // "as informações que são pra mim, pode ser pra ela também, as que
+  // não são sigilosas") — contadas só a partir do que ela já enxerga
+  // (os próprios pedidos liberados), nunca comparando com outra
+  // costureira nem trazendo nada de dinheiro.
+  const diasAbertoDe = (p) => (p.dataPedido ? -diasAte(p.dataPedido) : 0);
+  const atrasados = todosAbertos.filter((p) => diasAbertoDe(p) > DIAS_LIMITE).length;
+  const camisasEmProducao = todosAbertos.reduce((s, p) => s + (parseFloat(p.quantidade) || 0), 0);
+  const saldoAEntregar = todosAbertos.reduce((s, p) => s + Math.max(0, (parseFloat(p.quantidade) || 0) - (parseFloat(p.qtEntregue) || 0)), 0);
+  const tempoMedioProducao =
+    todosAbertos.length > 0 ? Math.round(todosAbertos.reduce((s, p) => s + diasAbertoDe(p), 0) / todosAbertos.length) : null;
 
   const pedidoAberto = pedidos.find((p) => p.id === selecionado);
 
@@ -314,6 +345,15 @@ export default function ShellCostureira() {
           />
         ) : (
           <>
+            {!loading && todosAbertos.length > 0 && (
+              <div className="grid gap-4 mb-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
+                <StatCard label="Pedidos liberados" value={todosAbertos.length} icon={ClipboardList} />
+                <StatCard label="Atrasados" value={atrasados} icon={AlertTriangle} accent={atrasados > 0 ? VERMELHO : undefined} />
+                <StatCard label="Camisas em produção" value={camisasEmProducao} icon={Shirt} />
+                <StatCard label="Saldo a entregar" value={saldoAEntregar} icon={PackageCheck} />
+                <StatCard label="Tempo médio em produção" value={tempoMedioProducao != null ? `${tempoMedioProducao}d` : "—"} icon={Timer} />
+              </div>
+            )}
             <div className="flex items-center gap-2 mb-4" style={{ ...inputStyle, maxWidth: 320, padding: "6px 10px" }}>
               <Search size={14} color={TEXT_MUTED} />
               <input
