@@ -66,9 +66,14 @@ export function usePedidosCostureira() {
     recarregar();
   }, [recarregar]);
 
+  // Carimba quando ela mexe na etapa — é o que avisa o Tales (ver
+  // Pedidos.jsx, badge "Fabi atualizou há...") que precisa ir conferir
+  // e, se for o caso, lançar manualmente a despesa certa em Contas a
+  // Pagar (pedido com várias camisas às vezes produz aos poucos).
   async function atualizarStatus(id, status) {
+    const agora = new Date().toISOString();
     setPedidos((prev) => prev.map((p) => (p.id === id ? { ...p, status } : p)));
-    await supabase.from("pedidos").update({ status }).eq("id", id);
+    await supabase.from("pedidos").update({ status, status_atualizado_costureira_em: agora }).eq("id", id);
   }
 
   // Ela confere o tecido na própria mesa de trabalho, faz sentido ser

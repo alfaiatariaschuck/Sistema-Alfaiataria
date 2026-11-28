@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CheckCircle2, Clock, Lock, Printer, RefreshCw, Save, Trash2, Undo2, Unlock } from "lucide-react";
 import { Card, Field, Pill } from "../components/ui";
 import { CampoDescricao } from "../components/CampoComOpcoes";
@@ -71,6 +71,13 @@ export default function DetalhePedido({
   function setSub(grupo, sub, valor) {
     onSub(p.id, grupo, sub, valor);
   }
+
+  // Abrir o pedido já conta como "visto" o aviso de que a costureira
+  // mexeu na etapa — some o selo da lista de Pedidos.
+  useEffect(() => {
+    if (p.statusAtualizadoCostureiraEm) set("statusAtualizadoCostureiraEm", null);
+    // eslint-disable-next-line
+  }, [p.id]);
   // Doação/uso pessoal: marca como já entregue, sem cobrança — mesmos
   // status que o resto do sistema já trata como "sem venda" (ver
   // statusPedidoSemVenda em lib/helpers.js). Limpa forma de pagamento e

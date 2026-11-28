@@ -12,6 +12,19 @@ const VERMELHO = "#9C4A1E";
 const DIAS_LIMITE = 50;
 const STATUS_ATIVOS = STATUS.filter((s) => !pedidoFechado(s));
 
+// "há 2h", "há 3 dias" etc. — pro aviso de quando a costureira mexeu
+// na etapa de um pedido.
+function tempoDesde(isoDataHora) {
+  if (!isoDataHora) return "";
+  const minutos = Math.max(0, Math.round((Date.now() - new Date(isoDataHora).getTime()) / 60000));
+  if (minutos < 1) return "agora mesmo";
+  if (minutos < 60) return `há ${minutos} min`;
+  const horas = Math.round(minutos / 60);
+  if (horas < 24) return `há ${horas}h`;
+  const dias = Math.round(horas / 24);
+  return `há ${dias} dia${dias > 1 ? "s" : ""}`;
+}
+
 export default function Pedidos({ pedidos, selecionado, setSelecionado, titulo = "Pedidos", nomeCronograma = "Tales", incluirEntregues = false, ...acoes }) {
   const [busca, setBusca] = useState("");
   const [statusFiltro, setStatusFiltro] = useState(new Set());
@@ -206,6 +219,14 @@ export default function Pedidos({ pedidos, selecionado, setSelecionado, titulo =
                   </span>
                 )}
                 {naoEnviado && <Pill text="📨 Não enviado" style={{ bg: "#DCE4EE", fg: "#2E4A6B" }} />}
+                {p.statusAtualizadoCostureiraEm && (
+                  <span title={`${p.costureira || "Costureira"} mudou a etapa ${tempoDesde(p.statusAtualizadoCostureiraEm)}`}>
+                    <Pill
+                      text={`🔔 ${p.costureira || "Costureira"} mexeu ${tempoDesde(p.statusAtualizadoCostureiraEm)}`}
+                      style={{ bg: "#FCEFC7", fg: "#8A6A0C" }}
+                    />
+                  </span>
+                )}
               </div>
               <div style={{ fontSize: 12, color: TEXT_MUTED }}>Pedido {fmtData(p.dataPedido)}</div>
             </div>
