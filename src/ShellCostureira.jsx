@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, ChevronUp, FileText, LogOut, Pencil, Printer, Ruler, Search, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, FileText, LogOut, Pencil, Printer, Ruler, Search, X } from "lucide-react";
 import { useAuth } from "./contexts/AuthContext";
 import { usePedidosCostureira } from "./hooks/usePedidosCostureira";
-import { BRASS, CANVAS, DESC_CAMPOS, INK, LINE, MEDIDA_LABELS, STATUS, STATUS_TECIDO, TEXT_MUTED, inputStyle, rotuloMedida } from "./lib/constants";
+import { BRASS, CANVAS, DESC_CAMPOS, INK, LINE, MEDIDA_LABELS, STATUS, STATUS_STYLE, STATUS_TECIDO, TEXT_MUTED, inputStyle, rotuloMedida } from "./lib/constants";
 import { fmtData } from "./lib/helpers";
 import { imprimirComNome } from "./lib/imprimirFicha";
-import { Card, Empty } from "./components/ui";
+import { Card, Empty, Pill } from "./components/ui";
 import FichaPedidoVisual from "./components/FichaPedidoVisual";
 
 // Mesma ficha que o Tales manda pra ela imprimir/salvar em PDF —
@@ -86,6 +86,132 @@ function EditorMedidas({ medidas, onAlterar }) {
   );
 }
 
+// Linha compacta da lista — mesmo espírito da tela de Pedidos do Tales:
+// só o essencial pra bater o olho (cliente, prazo, status), uma linha
+// por pedido, pra não virar uma rolagem gigante quando tiver muitos
+// liberados. Clique abre o detalhe completo.
+function LinhaPedido({ pedido: p, onAbrir }) {
+  const tecidoInfo = STATUS_TECIDO.find((s) => s.valor === p.statusTecido) || STATUS_TECIDO[0];
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onAbrir}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onAbrir();
+        }
+      }}
+      className="w-full flex items-center justify-between px-5 py-3.5 text-left cursor-pointer"
+      style={{ borderBottom: `1px solid ${LINE}`, background: tecidoInfo.bg === "transparent" ? "#FFF" : tecidoInfo.bg }}
+    >
+      <div>
+        <div style={{ fontWeight: 600, fontSize: 14 }}>{p.cliente || "Sem nome"}</div>
+        <div style={{ fontSize: 12, color: TEXT_MUTED }}>
+          Pedido {fmtData(p.dataPedido)} · Qtd {p.quantidade}
+          {p.previsaoEntrega ? ` · Entrega ${fmtData(p.previsaoEntrega)}` : ""}
+        </div>
+      </div>
+      <div className="flex items-center gap-2">
+        <Pill text={p.status} style={STATUS_STYLE[p.status]} />
+        <ChevronRight size={16} color={TEXT_MUTED} />
+      </div>
+    </div>
+  );
+}
+
+// Detalhe completo de um pedido — tudo que antes vinha sempre aberto
+// no card da lista, agora só aparece depois de clicar num pedido.
+function DetalhePedidoCostureira({ pedido: p, onVoltar, onAtualizarStatus, onAtualizarObservacao, onAtualizarMedida, onVerFicha }) {
+  const [editandoMedidas, setEditandoMedidas] = useState(false);
+  return (
+    <div>
+      <button onClick={onVoltar} className="flex items-center gap-1.5 mb-4" style={{ color: BRASS, fontSize: 13, fontWeight: 600 }}>
+        <ArrowLeft size={15} /> Voltar pra lista
+      </button>
+      <Card style={{ padding: 18 }}>
+        <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
+          <span style={{ fontWeight: 600, fontSize: 16 }}>{p.cliente || "Sem nome"}</span>
+          <Pill text={p.status} style={STATUS_STYLE[p.status]} />
+        </div>
+        <div style={{ fontSize: 12, color: TEXT_MUTED }} className="mb-3">
+          Pedido {fmtData(p.dataPedido)} · Qtd {p.quantidade}
+          {p.previsaoEntrega ? ` · Entrega prevista ${fmtData(p.previsaoEntrega)}` : ""}
+        </div>
+
+        <div className="mb-3">
+          <div style={{ fontSize: 11, color: TEXT_MUTED, marginBottom: 4 }}>Etapa</div>
+          <select style={inputStyle} value={p.status} onChange={(e) => onAtualizarStatus(p.id, e.target.value)}>
+            {STATUS_COSTUREIRA.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </div>
+
+        <button
+          onClick={onVerFicha}
+          className="w-full flex items-center gap-1.5 py-1.5 mb-2"
+          style={{ borderTop: `1px solid ${LINE}`, borderBottom: `1px solid ${LINE}`, color: BRASS, fontSize: 12, fontWeight: 600 }}
+        >
+          <FileText size={14} /> Ver ficha do pedido
+        </button>
+
+        <div className="mb-2">
+          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Tecido e características</div>
+          {p.tecidos.length === 0 && <div style={{ fontSize: 11, color: TEXT_MUTED }}>Nenhum tecido lançado ainda.</div>}
+          {p.tecidos.map((t, i) => (
+            <div key={i} className="mb-2 pb-2" style={{ borderBottom: i < p.tecidos.length - 1 ? `1px solid ${LINE}` : "none" }}>
+              <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 2 }}>
+                {t.codigo || "—"} · Qtd {t.qtd}
+                {t.numero ? ` · ${t.numero}` : ""}
+              </div>
+              <CaracteristicasTecido tecido={t} />
+            </div>
+          ))}
+        </div>
+
+        {p.observacoes && (
+          <div className="mb-3 p-3" style={{ background: "#F3EEDF", borderRadius: 6, fontSize: 12 }}>
+            <strong>Nota do Tales:</strong> {p.observacoes}
+          </div>
+        )}
+
+        <div className="pt-3" style={{ borderTop: `1px solid ${LINE}` }}>
+          <div className="flex items-center justify-between mb-1">
+            <div style={{ fontSize: 11, fontWeight: 600, color: TEXT_MUTED }}>Medidas</div>
+            <button onClick={() => setEditandoMedidas((v) => !v)} className="flex items-center gap-1" style={{ color: BRASS, fontSize: 11, fontWeight: 600 }}>
+              {editandoMedidas ? (
+                <>
+                  <Check size={12} /> Concluir edição
+                </>
+              ) : (
+                <>
+                  <Pencil size={12} /> Editar medidas
+                </>
+              )}
+            </button>
+          </div>
+          {editandoMedidas ? (
+            <EditorMedidas medidas={p.medidas} onAlterar={(label, valor) => onAtualizarMedida(p.id, label, valor)} />
+          ) : (
+            <ResumoMedidas medidas={p.medidas} />
+          )}
+          <div className="mt-3">
+            <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Sua observação</div>
+            <textarea
+              style={{ ...inputStyle, minHeight: 70 }}
+              placeholder="Escreva aqui — o Tales vê essa nota no pedido dele"
+              defaultValue={p.observacoesCostureira}
+              onBlur={(e) => onAtualizarObservacao(p.id, e.target.value)}
+            />
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
 // App enxuto pra costureira: só os pedidos de camisa JÁ LIBERADOS pelo
 // Tales, e só os dela — nada de valor, pagamento, dado de outra
 // costureira, comparação de desempenho ou número consolidado do
@@ -96,8 +222,7 @@ export default function ShellCostureira() {
   const { sair, perfil } = useAuth();
   const { pedidos, loading, erro, atualizarStatus, atualizarObservacao, atualizarMedida } = usePedidosCostureira();
   const [busca, setBusca] = useState("");
-  const [expandido, setExpandido] = useState(null);
-  const [editandoMedidas, setEditandoMedidas] = useState(null);
+  const [selecionado, setSelecionado] = useState(null);
   const [pedidoFicha, setPedidoFicha] = useState(null);
 
   const abertos = useMemo(
@@ -108,6 +233,8 @@ export default function ShellCostureira() {
         .sort((a, b) => (a.dataPedido || "").localeCompare(b.dataPedido || "")),
     [pedidos, busca]
   );
+
+  const pedidoAberto = pedidos.find((p) => p.id === selecionado);
 
   return (
     <div style={{ background: CANVAS, minHeight: "100vh", fontFamily: "'Inter', sans-serif", color: INK }}>
@@ -131,125 +258,43 @@ export default function ShellCostureira() {
       )}
 
       <div className="max-w-3xl mx-auto px-5 py-6">
-        <div className="flex items-center gap-2 mb-4" style={{ ...inputStyle, maxWidth: 320, padding: "6px 10px" }}>
-          <Search size={14} color={TEXT_MUTED} />
-          <input
-            placeholder="Buscar cliente…"
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-            style={{ border: "none", outline: "none", background: "transparent", width: "100%", fontSize: 14 }}
+        {pedidoAberto ? (
+          <DetalhePedidoCostureira
+            pedido={pedidoAberto}
+            onVoltar={() => setSelecionado(null)}
+            onAtualizarStatus={atualizarStatus}
+            onAtualizarObservacao={atualizarObservacao}
+            onAtualizarMedida={atualizarMedida}
+            onVerFicha={() => setPedidoFicha(pedidoAberto)}
           />
-        </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-2 mb-4" style={{ ...inputStyle, maxWidth: 320, padding: "6px 10px" }}>
+              <Search size={14} color={TEXT_MUTED} />
+              <input
+                placeholder="Buscar cliente…"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                style={{ border: "none", outline: "none", background: "transparent", width: "100%", fontSize: 14 }}
+              />
+            </div>
 
-        {loading && <div style={{ fontSize: 13, color: TEXT_MUTED }}>Carregando…</div>}
-        {!loading && abertos.length === 0 && (
-          <Card style={{ padding: 20 }}>
-            <Empty texto="Nenhum pedido liberado pra você no momento." />
-          </Card>
-        )}
-
-        <div className="flex flex-col gap-4">
-          {abertos.map((p) => {
-            const aberto = expandido === p.id;
-            const tecidoInfo = STATUS_TECIDO.find((s) => s.valor === p.statusTecido) || STATUS_TECIDO[0];
-            return (
-              <Card key={p.id} style={{ padding: 18 }}>
-                <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
-                  <span style={{ fontWeight: 600, fontSize: 15 }}>{p.cliente || "Sem nome"}</span>
-                  <span
-                    className="fx-mono"
-                    style={{ fontSize: 10.5, fontWeight: 700, padding: "3px 8px", borderRadius: 999, background: tecidoInfo.bg, color: tecidoInfo.fg }}
-                  >
-                    {tecidoInfo.label}
-                  </span>
-                </div>
-                <div style={{ fontSize: 12, color: TEXT_MUTED }} className="mb-3">
-                  Pedido {fmtData(p.dataPedido)} · Qtd {p.quantidade}
-                  {p.previsaoEntrega ? ` · Entrega prevista ${fmtData(p.previsaoEntrega)}` : ""}
-                </div>
-
-                <div className="mb-3">
-                  <div style={{ fontSize: 11, color: TEXT_MUTED, marginBottom: 4 }}>Etapa</div>
-                  <select style={inputStyle} value={p.status} onChange={(e) => atualizarStatus(p.id, e.target.value)}>
-                    {STATUS_COSTUREIRA.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <button
-                  onClick={() => setPedidoFicha(p)}
-                  className="w-full flex items-center gap-1.5 py-1.5 mb-2"
-                  style={{ borderTop: `1px solid ${LINE}`, borderBottom: `1px solid ${LINE}`, color: BRASS, fontSize: 12, fontWeight: 600 }}
-                >
-                  <FileText size={14} /> Ver ficha do pedido
-                </button>
-
-                <div className="mb-2">
-                  <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Tecido e características</div>
-                  {p.tecidos.length === 0 && <div style={{ fontSize: 11, color: TEXT_MUTED }}>Nenhum tecido lançado ainda.</div>}
-                  {p.tecidos.map((t, i) => (
-                    <div key={i} className="mb-2 pb-2" style={{ borderBottom: i < p.tecidos.length - 1 ? `1px solid ${LINE}` : "none" }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 2 }}>
-                        {t.codigo || "—"} · Qtd {t.qtd}
-                        {t.numero ? ` · ${t.numero}` : ""}
-                      </div>
-                      <CaracteristicasTecido tecido={t} />
-                    </div>
-                  ))}
-                </div>
-
-                {p.observacoes && (
-                  <div className="mb-3 p-3" style={{ background: "#F3EEDF", borderRadius: 6, fontSize: 12 }}>
-                    <strong>Nota do Tales:</strong> {p.observacoes}
-                  </div>
-                )}
-
-                <button onClick={() => setExpandido(aberto ? null : p.id)} className="w-full flex items-center justify-between py-1.5">
-                  <span style={{ fontSize: 12, color: BRASS, fontWeight: 600 }}>{aberto ? "Ocultar medidas e observação" : "Ver medidas e observação"}</span>
-                  {aberto ? <ChevronUp size={14} color={BRASS} /> : <ChevronDown size={14} color={BRASS} />}
-                </button>
-
-                {aberto && (
-                  <div className="pt-3">
-                    <div className="flex items-center justify-between mb-1">
-                      <div style={{ fontSize: 11, fontWeight: 600, color: TEXT_MUTED }}>Medidas</div>
-                      <button
-                        onClick={() => setEditandoMedidas(editandoMedidas === p.id ? null : p.id)}
-                        className="flex items-center gap-1"
-                        style={{ color: BRASS, fontSize: 11, fontWeight: 600 }}
-                      >
-                        {editandoMedidas === p.id ? (
-                          <>
-                            <Check size={12} /> Concluir edição
-                          </>
-                        ) : (
-                          <>
-                            <Pencil size={12} /> Editar medidas
-                          </>
-                        )}
-                      </button>
-                    </div>
-                    {editandoMedidas === p.id ? (
-                      <EditorMedidas medidas={p.medidas} onAlterar={(label, valor) => atualizarMedida(p.id, label, valor)} />
-                    ) : (
-                      <ResumoMedidas medidas={p.medidas} />
-                    )}
-                    <div className="mt-3">
-                      <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Sua observação</div>
-                      <textarea
-                        style={{ ...inputStyle, minHeight: 70 }}
-                        placeholder="Escreva aqui — o Tales vê essa nota no pedido dele"
-                        defaultValue={p.observacoesCostureira}
-                        onBlur={(e) => atualizarObservacao(p.id, e.target.value)}
-                      />
-                    </div>
-                  </div>
-                )}
+            {loading && <div style={{ fontSize: 13, color: TEXT_MUTED }}>Carregando…</div>}
+            {!loading && abertos.length === 0 && (
+              <Card style={{ padding: 20 }}>
+                <Empty texto="Nenhum pedido liberado pra você no momento." />
               </Card>
-            );
-          })}
-        </div>
+            )}
+
+            {abertos.length > 0 && (
+              <Card style={{ padding: 0, overflow: "hidden" }}>
+                {abertos.map((p) => (
+                  <LinhaPedido key={p.id} pedido={p} onAbrir={() => setSelecionado(p.id)} />
+                ))}
+              </Card>
+            )}
+          </>
+        )}
       </div>
 
       {pedidoFicha && <FichaOverlay pedido={pedidoFicha} nomeCosteira={perfil?.nome || "Produção"} onFechar={() => setPedidoFicha(null)} />}
