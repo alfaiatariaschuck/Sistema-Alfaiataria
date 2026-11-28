@@ -1,10 +1,42 @@
 import React, { useMemo, useState } from "react";
-import { Check, ChevronDown, ChevronUp, LogOut, Pencil, Ruler, Search } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Check, ChevronDown, ChevronUp, FileText, LogOut, Pencil, Printer, Ruler, Search, X } from "lucide-react";
 import { useAuth } from "./contexts/AuthContext";
 import { usePedidosCostureira } from "./hooks/usePedidosCostureira";
 import { BRASS, CANVAS, DESC_CAMPOS, INK, LINE, MEDIDA_LABELS, STATUS, STATUS_TECIDO, TEXT_MUTED, inputStyle, rotuloMedida } from "./lib/constants";
 import { fmtData } from "./lib/helpers";
+import { imprimirComNome } from "./lib/imprimirFicha";
 import { Card, Empty } from "./components/ui";
+import FichaPedidoVisual from "./components/FichaPedidoVisual";
+
+// Mesma ficha que o Tales manda pra ela imprimir/salvar em PDF —
+// ela pediu pra ver e imprimir exatamente esse formato, não um resumo
+// diferente. Sem Pix recebido (informação de pagamento) e sem as
+// opções de WhatsApp, que não fazem sentido aqui: ela não vai mandar
+// a ficha pra si mesma.
+function FichaOverlay({ pedido, nomeCosteira, onFechar }) {
+  return createPortal(
+    <div className="ficha-overlay" style={{ position: "fixed", inset: 0, background: "rgba(22,33,46,0.6)", zIndex: 50, overflow: "auto" }}>
+      <div className="no-print flex justify-end gap-2" style={{ maxWidth: 720, margin: "0 auto", padding: "16px 16px 0" }}>
+        <button
+          onClick={() => imprimirComNome(`Ficha - ${pedido.cliente || "cliente"}`)}
+          className="flex items-center gap-2"
+          style={{ background: "#15161A", color: "#FFF", padding: "9px 16px", borderRadius: 8, fontWeight: 600, fontSize: 13 }}
+        >
+          <Printer size={15} /> Salvar como PDF
+        </button>
+        <button
+          onClick={onFechar}
+          style={{ background: "transparent", border: `1px solid #DAD7D0`, color: "#15161A", padding: "9px 16px", borderRadius: 8, fontWeight: 600, fontSize: 13 }}
+        >
+          <X size={14} className="inline mr-1" /> Fechar
+        </button>
+      </div>
+      <FichaPedidoVisual pedido={pedido} nomeCosteira={nomeCosteira} mostrarPix={false} />
+    </div>,
+    document.body
+  );
+}
 
 // Ela produz, não entrega nem cobra — essas etapas ficam de fora da
 // lista (mesmo princípio já usado pro Ícaro em ShellProducao: quem
@@ -66,6 +98,7 @@ export default function ShellCostureira() {
   const [busca, setBusca] = useState("");
   const [expandido, setExpandido] = useState(null);
   const [editandoMedidas, setEditandoMedidas] = useState(null);
+  const [pedidoFicha, setPedidoFicha] = useState(null);
 
   const abertos = useMemo(
     () =>
@@ -144,6 +177,14 @@ export default function ShellCostureira() {
                   </select>
                 </div>
 
+                <button
+                  onClick={() => setPedidoFicha(p)}
+                  className="w-full flex items-center gap-1.5 py-1.5 mb-2"
+                  style={{ borderTop: `1px solid ${LINE}`, borderBottom: `1px solid ${LINE}`, color: BRASS, fontSize: 12, fontWeight: 600 }}
+                >
+                  <FileText size={14} /> Ver ficha do pedido
+                </button>
+
                 <div className="mb-2">
                   <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Tecido e características</div>
                   {p.tecidos.length === 0 && <div style={{ fontSize: 11, color: TEXT_MUTED }}>Nenhum tecido lançado ainda.</div>}
@@ -210,6 +251,8 @@ export default function ShellCostureira() {
           })}
         </div>
       </div>
+
+      {pedidoFicha && <FichaOverlay pedido={pedidoFicha} nomeCosteira={perfil?.nome || "Produção"} onFechar={() => setPedidoFicha(null)} />}
     </div>
   );
 }
