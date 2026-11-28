@@ -17,6 +17,7 @@ export default function Pedidos({ pedidos, selecionado, setSelecionado, titulo =
   const [statusFiltro, setStatusFiltro] = useState(new Set());
   const [mostrarCronograma, setMostrarCronograma] = useState(false);
   const [marcandoTodos, setMarcandoTodos] = useState(false);
+  const [liberandoTodos, setLiberandoTodos] = useState(false);
   const opcoesStatus = incluirEntregues ? STATUS : STATUS_ATIVOS;
 
   // Pedidos entregues saem daqui — ficam no histórico da aba Entregues.
@@ -74,6 +75,28 @@ export default function Pedidos({ pedidos, selecionado, setSelecionado, titulo =
     }
   }
 
+  // Liberar em lote pro login da costureira — pedido do Tales
+  // (28/11/2026): em vez de abrir pedido por pedido pra clicar em
+  // "Liberar para produção", libera todos os filtrados na tela de uma
+  // vez. Só os que ainda estão bloqueados entram na conta.
+  const naoLiberadosFiltrados = filtrados.filter((p) => !p.liberadoProducao && !pedidoFechado(p.status));
+
+  async function liberarTodosFiltrados() {
+    if (naoLiberadosFiltrados.length === 0) return;
+    const ok = window.confirm(
+      `Liberar ${naoLiberadosFiltrados.length} pedido(s) filtrados na tela pro login da costureira? Ela passa a enxergar esses pedidos imediatamente.`
+    );
+    if (!ok) return;
+    setLiberandoTodos(true);
+    try {
+      for (const p of naoLiberadosFiltrados) {
+        await acoes.onCampo(p.id, "liberadoProducao", true);
+      }
+    } finally {
+      setLiberandoTodos(false);
+    }
+  }
+
   return (
     <div>
       <PageTitle eyebrow={`${filtrados.length} pedido(s) · ${totalCamisasFiltradas} camisa(s)`} title={titulo} />
@@ -112,6 +135,25 @@ export default function Pedidos({ pedidos, selecionado, setSelecionado, titulo =
             }}
           >
             {marcandoTodos ? "Marcando…" : `Já tenho tecido destes (${naoCompletosFiltrados.length})`}
+          </button>
+        )}
+        {naoLiberadosFiltrados.length > 0 && (
+          <button
+            onClick={liberarTodosFiltrados}
+            disabled={liberandoTodos}
+            className="flex items-center gap-2"
+            style={{
+              background: "transparent",
+              border: `1px solid #2C6E31`,
+              color: "#2C6E31",
+              padding: "8px 14px",
+              borderRadius: 8,
+              fontWeight: 600,
+              fontSize: 13,
+              opacity: liberandoTodos ? 0.6 : 1,
+            }}
+          >
+            {liberandoTodos ? "Liberando…" : `Liberar p/ produção (${naoLiberadosFiltrados.length})`}
           </button>
         )}
       </div>
