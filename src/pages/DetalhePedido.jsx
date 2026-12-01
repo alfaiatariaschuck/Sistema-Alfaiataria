@@ -65,6 +65,17 @@ export default function DetalhePedido({
     });
   }
 
+  // Pedido com várias camisas iguais (mesmo pesponto/colarinho/etc.) —
+  // em vez de preencher característica por característica em cada item,
+  // copia tudo do item logo acima de uma vez (pedido do Tales,
+  // 01/12/2026).
+  function copiarCaracteristicasAcima(i, tecidoId) {
+    if (i === 0) return;
+    const anterior = p.tecidos[i - 1];
+    DESC_CAMPOS.forEach((c) => onTecido(p.id, tecidoId, c.campo, anterior[c.campo] || ""));
+    setCaracAbertas((prev) => new Set(prev).add(tecidoId));
+  }
+
   function set(campo, valor) {
     onCampo(p.id, campo, valor);
   }
@@ -659,7 +670,7 @@ export default function DetalhePedido({
             <option key={f} value={f} />
           ))}
         </datalist>
-        {p.tecidos.map((t) => (
+        {p.tecidos.map((t, i) => (
           <div key={t.id} className="mb-2 pb-2" style={{ borderBottom: `1px solid ${LINE}` }}>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-2 items-center">
               <input
@@ -767,6 +778,16 @@ export default function DetalhePedido({
                 </span>
                 <span>{caracAbertas.has(t.id) ? "▴" : "▾"}</span>
               </button>
+              {i > 0 && (
+                <button
+                  type="button"
+                  onClick={() => copiarCaracteristicasAcima(i, t.id)}
+                  style={{ color: BRASS, fontSize: 11, fontWeight: 600, marginTop: 4 }}
+                  title="Copia pesponto, colarinho, punho, manga, vista e monograma da camisa logo acima"
+                >
+                  ↑ Idem características acima
+                </button>
+              )}
               {caracAbertas.has(t.id) && (
                 <div className="grid gap-3 mt-2" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
                   {DESC_CAMPOS.map((campo) => (

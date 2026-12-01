@@ -61,6 +61,20 @@ export default function NovoPedido({
       return { ...prev, tecidos: t };
     });
   }
+  // Pedido com várias camisas iguais (mesmo pesponto/colarinho/etc.) —
+  // em vez de preencher característica por característica em cada item,
+  // copia tudo do item logo acima de uma vez (pedido do Tales,
+  // 01/12/2026).
+  function copiarCaracteristicasAcima(i) {
+    if (i === 0) return;
+    setP((prev) => {
+      const t = [...prev.tecidos];
+      const anterior = t[i - 1];
+      const copiados = Object.fromEntries(DESC_CAMPOS.map((c) => [c.campo, anterior[c.campo] || ""]));
+      t[i] = { ...t[i], ...copiados };
+      return { ...prev, tecidos: t };
+    });
+  }
   function addTecido() {
     setP((prev) => ({
       ...prev,
@@ -689,8 +703,20 @@ export default function NovoPedido({
                 </div>
               )}
               <div className="mt-3 pt-2" style={{ borderTop: `1px dashed ${LINE}` }}>
-                <div className="fx-serif mb-2" style={{ fontSize: 12, fontWeight: 600 }}>
-                  Características desta camisa
+                <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
+                  <div className="fx-serif" style={{ fontSize: 12, fontWeight: 600 }}>
+                    Características desta camisa
+                  </div>
+                  {i > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => copiarCaracteristicasAcima(i)}
+                      style={{ color: BRASS, fontSize: 11, fontWeight: 600 }}
+                      title="Copia pesponto, colarinho, punho, manga, vista e monograma da camisa logo acima"
+                    >
+                      ↑ Idem características acima
+                    </button>
+                  )}
                 </div>
                 <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
                   {DESC_CAMPOS.map((campo) => (
