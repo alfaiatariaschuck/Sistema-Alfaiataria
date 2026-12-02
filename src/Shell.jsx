@@ -117,16 +117,16 @@ const NAV = [
   { id: "provador", label: "Provador de Tecidos", icon: Camera, primary: true, grupo: "Provador de Tecidos" },
   { id: "orcamento", label: "Orçamento", icon: Calculator, primary: true, grupo: "Orçamento" },
   { id: "dashboard", label: "Painel Camisaria", icon: LayoutDashboard, primary: true, grupo: "Camisaria" },
-  { id: "painel-camisaria-fabiana", label: "Painel Camisaria Fabiana", icon: LayoutDashboard, primary: false, grupo: "Camisaria" },
-  { id: "painel-camisaria-cleci", label: "Painel Camisaria Cleci", icon: LayoutDashboard, primary: false, grupo: "Camisaria" },
-  { id: "painel-camisaria-aline", label: "Painel Camisaria Aline", icon: LayoutDashboard, primary: false, grupo: "Camisaria" },
   { id: "novo", label: "Pedido Camisas", icon: Plus, primary: true, grupo: "Camisaria" },
-  { id: "pedidos", label: "Pedidos Fabi", icon: ClipboardList, primary: true, grupo: "Camisaria" },
-  { id: "pedidos-aline", label: "Pedidos Aline", icon: ClipboardList, primary: false, grupo: "Camisaria" },
-  { id: "pedidos-cleci", label: "Pedidos Cleci", icon: ClipboardList, primary: false, grupo: "Camisaria" },
-  { id: "pedidos-deivid", label: "Pedidos Deivid", icon: ClipboardList, primary: false, grupo: "Camisaria" },
+  { id: "painel-camisaria-fabiana", label: "Painel Camisaria Fabiana", icon: LayoutDashboard, primary: false, grupo: "Camisaria", subgrupo: "Fabi" },
+  { id: "pedidos", label: "Pedidos Fabi", icon: ClipboardList, primary: true, grupo: "Camisaria", subgrupo: "Fabi" },
+  { id: "painel-camisaria-aline", label: "Painel Camisaria Aline", icon: LayoutDashboard, primary: false, grupo: "Camisaria", subgrupo: "Aline" },
+  { id: "pedidos-aline", label: "Pedidos Aline", icon: ClipboardList, primary: false, grupo: "Camisaria", subgrupo: "Aline" },
+  { id: "painel-camisaria-cleci", label: "Painel Camisaria Cleci", icon: LayoutDashboard, primary: false, grupo: "Camisaria", subgrupo: "Cleci" },
+  { id: "pedidos-cleci", label: "Pedidos Cleci", icon: ClipboardList, primary: false, grupo: "Camisaria", subgrupo: "Cleci" },
+  { id: "pedidos-deivid", label: "Pedidos Deivid", icon: ClipboardList, primary: false, grupo: "Camisaria", subgrupo: "Deivid" },
+  { id: "entregues-deivid", label: "Entregues Deivid", icon: Archive, primary: false, grupo: "Camisaria", subgrupo: "Deivid" },
   { id: "doacoes", label: "Doações", icon: Gift, primary: false, grupo: "Camisaria" },
-  { id: "entregues-deivid", label: "Entregues Deivid", icon: Archive, primary: false, grupo: "Camisaria" },
   { id: "modelos-camisa", label: "Tecidos de Camisa", icon: Shirt, primary: false, grupo: "Camisaria" },
   { id: "planos-assinatura", label: "Planos de Assinatura", icon: PackageCheck, primary: false, grupo: "Camisaria" },
   { id: "custos-camisaria", label: "Custos da Camisaria", icon: PiggyBank, primary: false, grupo: "Camisaria" },
@@ -891,27 +891,39 @@ export default function Shell() {
                     {aberto ? <ChevronDown size={13} color="#6E7883" /> : <ChevronRight size={13} color="#6E7883" />}
                   </button>
                   {aberto &&
-                    itensGrupo.map((item) => {
+                    itensGrupo.map((item, i) => {
                       const active = tab === item.id;
+                      // Subgrupo (ex: Fabi/Aline/Cleci dentro de Camisaria) — um
+                      // rotulozinho só quando muda em relação ao item anterior,
+                      // pra agrupar visualmente sem virar outro nível clicável.
+                      const subgrupoAnterior = i > 0 ? itensGrupo[i - 1].subgrupo : undefined;
+                      const mostrarSubgrupo = item.subgrupo && item.subgrupo !== subgrupoAnterior;
                       return (
-                        <button
-                          key={item.id}
-                          onClick={() => {
-                            setTab(item.id);
-                            setSelecionado(null);
-                            setSelecionadaPeca(null);
-                          }}
-                          className="w-full text-left px-3 py-2"
-                          style={{
-                            background: active ? "rgba(240,238,234,0.05)" : "transparent",
-                            color: active ? "#F0EEEA" : "#9199A3",
-                            fontSize: 13.5,
-                            fontWeight: active ? 600 : 400,
-                            transition: "all .15s",
-                          }}
-                        >
-                          {item.label}
-                        </button>
+                        <React.Fragment key={item.id}>
+                          {mostrarSubgrupo && (
+                            <div style={{ color: "#4E5964", fontSize: 10, fontWeight: 700, letterSpacing: 1, padding: "6px 12px 2px" }} className="uppercase">
+                              {item.subgrupo}
+                            </div>
+                          )}
+                          <button
+                            onClick={() => {
+                              setTab(item.id);
+                              setSelecionado(null);
+                              setSelecionadaPeca(null);
+                            }}
+                            className="w-full text-left px-3 py-2"
+                            style={{
+                              background: active ? "rgba(240,238,234,0.05)" : "transparent",
+                              color: active ? "#F0EEEA" : "#9199A3",
+                              fontSize: 13.5,
+                              fontWeight: active ? 600 : 400,
+                              paddingLeft: item.subgrupo ? 20 : 12,
+                              transition: "all .15s",
+                            }}
+                          >
+                            {item.label}
+                          </button>
+                        </React.Fragment>
                       );
                     })}
                 </div>
