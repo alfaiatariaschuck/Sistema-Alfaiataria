@@ -732,9 +732,9 @@ export default function ContasAPagar({
   // linha por cliente, só "Fabi — N camisas a pagar" no total.
   const despesasFabiJanela = despesasJanela.filter((d) => d.pedidoId);
   const despesasJanelaSemFabi = despesasJanela.filter((d) => !d.pedidoId);
-  // Separado por costureira (Fabiana/Milena) — hoje só existe Fabiana na
-  // prática, mas assim que um pedido virar Milena a conta dela já nasce
-  // separada, em vez de aparecer misturada dentro de "Fabi — mão de obra".
+  // Separado por costureira (Fabiana/Aline/Cleci/...) — cada uma com a
+  // própria conta agrupada, em vez de tudo cair misturado em "Fabi — mão
+  // de obra" só porque o pedido tinha pedidoId.
   const despesasPorCosteira = despesasFabiJanela.reduce((acc, d) => {
     const nome = pedidos.find((p) => p.id === d.pedidoId)?.costureira || "Fabiana";
     (acc[nome] = acc[nome] || []).push(d);
@@ -1822,7 +1822,7 @@ export default function ContasAPagar({
           {Object.entries(despesasPorCosteira).map(([nome, despesasDaCosteira]) => (
             <ContaFabiAgrupada
               key={nome}
-              titulo={`${nome === "Milena" ? "Milena" : "Fabi"} — mão de obra`}
+              titulo={`${nome === "Fabiana" ? "Fabi" : nome} — mão de obra`}
               despesas={despesasDaCosteira}
               pedidos={pedidos}
               onAtualizarValorPago={onAtualizarValorPago}

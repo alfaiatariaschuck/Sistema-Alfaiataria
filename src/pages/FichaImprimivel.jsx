@@ -12,11 +12,18 @@ const CHAVE_TELEFONE_MILENA = "telefone_milena";
 
 export default function FichaImprimivel({ pedido: p, onFechar, onMarcarEnviado }) {
   const [telefone, setTelefone] = useState("");
-  const nomeCosteira = p.costureira === "Milena" ? "Milena" : "Fabi";
+  const nomeCosteira = p.costureira === "Milena" ? "Milena" : p.costureira === "Fabiana" || !p.costureira ? "Fabi" : p.costureira;
 
   useEffect(() => {
     (async () => {
-      const chave = p.costureira === "Milena" ? CHAVE_TELEFONE_MILENA : CHAVE_TELEFONE_FABI;
+      // Só Fabi e Milena têm telefone configurado (Configuracoes.jsx) —
+      // outra costureira (Aline, Cleci...) não tem chave própria ainda,
+      // então fica sem telefone em vez de herdar o número da Fabi.
+      const chave = p.costureira === "Milena" ? CHAVE_TELEFONE_MILENA : p.costureira === "Fabiana" || !p.costureira ? CHAVE_TELEFONE_FABI : null;
+      if (!chave) {
+        setTelefone("");
+        return;
+      }
       const { data } = await supabase.from("config").select("valor").eq("chave", chave).maybeSingle();
       if (data?.valor) setTelefone(data.valor);
       else setTelefone("");
