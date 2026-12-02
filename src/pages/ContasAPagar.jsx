@@ -1135,8 +1135,16 @@ export default function ContasAPagar({
     }
     setErro(null);
     try {
-      for (const d of montarDespesasParaCriar()) {
+      const criadas = montarDespesasParaCriar();
+      for (const d of criadas) {
         await onCriarDespesa(d);
+      }
+      // Se o vencimento (de qualquer parcela) cair fora do período hoje
+      // selecionado na tela, a despesa é salva mas fica invisível sem essa
+      // expansão — já aconteceu do Tales lançar e "não aparecer".
+      const maiorVencimento = criadas.reduce((max, d) => (d.vencimento > max ? d.vencimento : max), criadas[0]?.vencimento || "");
+      if (!verTudo && maiorVencimento && dataFimJanela && maiorVencimento > dataFimJanela) {
+        setDataFimJanela(maiorVencimento);
       }
       setNova(novaDespesaVazia());
       setVencimentosParcelas([]);
