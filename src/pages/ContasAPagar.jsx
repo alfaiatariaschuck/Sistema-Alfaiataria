@@ -632,6 +632,17 @@ export default function ContasAPagar({
   }
   const verTudo = !dataIniJanela && !dataFimJanela;
 
+  // Mudar o vencimento de uma despesa (ou de todas as da conta da Fabi de
+  // uma vez, em "Vencimento (todos)") pra uma data além do período
+  // selecionado some a despesa da tela sem aviso — já aconteceu do Tales
+  // editar e "sumir" o lançamento. Expande a janela até a nova data.
+  async function atualizarVencimentoEAjustarJanela(id, novaData) {
+    await onAtualizarVencimentoDespesa(id, novaData);
+    if (!verTudo && dataFimJanela && novaData > dataFimJanela) {
+      setDataFimJanela(novaData);
+    }
+  }
+
   function recebidoEfetivo(p, valorTotal, statusTotal) {
     return valorRecebidoEfetivo({
       pagamentoDividido: p.pagamentoDividido,
@@ -1166,6 +1177,9 @@ export default function ContasAPagar({
       const pagoAlf = parseFloat(valorPagoAlfaiatariaEdit) || 0;
       const valorPagoFinal = dividido ? pagoCam + pagoAlf : valorPagoEdit;
       await onAtualizarValorPago(id, valorPagoFinal, dataPagamentoEdit, dividido ? pagoCam : null, dividido ? pagoAlf : null);
+      if (!verTudo && edicaoDespesa.vencimento && dataFimJanela && edicaoDespesa.vencimento > dataFimJanela) {
+        setDataFimJanela(edicaoDespesa.vencimento);
+      }
       setEditandoDespesa(null);
     } catch (e) {
       setErro("Não consegui salvar (" + e.message + ").");
@@ -1283,7 +1297,7 @@ export default function ContasAPagar({
             <input
               type="date"
               value={d.vencimento}
-              onChange={(e) => e.target.value && onAtualizarVencimentoDespesa(d.id, e.target.value)}
+              onChange={(e) => e.target.value && atualizarVencimentoEAjustarJanela(d.id, e.target.value)}
               style={{ ...inputStyle, padding: "4px 8px", fontSize: 12, width: 135 }}
             />
           </div>
@@ -1826,7 +1840,7 @@ export default function ContasAPagar({
               despesas={despesasDaCosteira}
               pedidos={pedidos}
               onAtualizarValorPago={onAtualizarValorPago}
-              onAtualizarVencimentoDespesa={onAtualizarVencimentoDespesa}
+              onAtualizarVencimentoDespesa={atualizarVencimentoEAjustarJanela}
               renderLinha={renderDespesaRow}
             />
           ))}
