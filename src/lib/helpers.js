@@ -19,6 +19,20 @@ export function statusPedidoSemVenda(status) {
   return status === "Doação" || status === "Entregue Doação" || status === "Entregue Uso Pessoal";
 }
 
+// Rótulo "Doação"/"Uso Pessoal" pra mostrar sempre, mesmo durante a
+// produção — não só quando o pedido já chegou no status terminal. O
+// campo semVendaTipo é marcado na hora (sem travar o status na etapa
+// "Entregue"), pra esse tipo de pedido seguir o mesmo fluxo normal de
+// produção (Pedidos Fabi, ficha, etc.) até o dono realmente entregar.
+// Pedido antigo (de antes desse campo existir, já com o status terminal
+// direto) continua rotulado também, só pelo status.
+export function tipoSemVendaDoPedido(p) {
+  if (p.semVendaTipo) return p.semVendaTipo;
+  if (p.status === "Entregue Doação" || p.status === "Doação") return "Doação";
+  if (p.status === "Entregue Uso Pessoal") return "Uso Pessoal";
+  return "";
+}
+
 // Pedido "fechado" pra fins de fila ativa: saiu da produção de vez,
 // seja porque foi vendido e entregue, seja porque foi doado/uso
 // pessoal (que também já foi entregue, só não virou venda).

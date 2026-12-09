@@ -24,7 +24,7 @@ import { useAuth } from "./contexts/AuthContext";
 import { usePedidosCostureira } from "./hooks/usePedidosCostureira";
 import { useProvadorTecidos } from "./hooks/useProvadorTecidos";
 import { BRASS, CANVAS, DESC_CAMPOS, INK, LINE, MEDIDA_LABELS, STATUS, STATUS_STYLE, STATUS_TECIDO, TEXT_MUTED, inputStyle, rotuloMedida } from "./lib/constants";
-import { diasAte, fmtData } from "./lib/helpers";
+import { diasAte, fmtData, tipoSemVendaDoPedido } from "./lib/helpers";
 import { imprimirComNome } from "./lib/imprimirFicha";
 import { Card, Empty, Pill, StatCard } from "./components/ui";
 import FichaPedidoVisual from "./components/FichaPedidoVisual";
@@ -144,6 +144,12 @@ function LinhaPedido({ pedido: p, onAbrir, onAtualizarStatusTecido }) {
             <span style={{ color: "#A9793E", fontSize: 12 }} title="Cliente recompra">
               ↻
             </span>
+          )}
+          {tipoSemVendaDoPedido(p) && (
+            <Pill
+              text={tipoSemVendaDoPedido(p) === "Doação" ? "🎁 Doação" : "Uso pessoal"}
+              style={{ bg: "#F6E3D9", fg: "#9C4A1E" }}
+            />
           )}
         </div>
         <div style={{ fontSize: 12, color: TEXT_MUTED }}>Pedido {fmtData(p.dataPedido)}</div>

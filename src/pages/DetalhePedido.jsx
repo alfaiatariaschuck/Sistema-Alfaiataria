@@ -16,7 +16,7 @@ import HistoricoCliente from "../components/HistoricoCliente";
 import VincularIndicador from "../components/VincularIndicador";
 import EditarNomeCliente from "../components/EditarNomeCliente";
 import { BRASS, BRASS_SOFT, COSTUREIRAS, DESC_CAMPOS, FORMAS_PAGAMENTO, FORNECEDORES_TECIDO, INK_SOFT, LINE, MEDIDA_LABELS, STATUS, STATUS_TECIDO, TEXT_MUTED, inputStyle, rotuloMedida } from "../lib/constants";
-import { brl, diasProducaoRealPedido, finalDaMedida, fmtData, statusDividido, statusPedidoSemVenda, totalDividido, valorMetroDoEstoque } from "../lib/helpers";
+import { brl, diasProducaoRealPedido, finalDaMedida, fmtData, statusDividido, statusPedidoSemVenda, tipoSemVendaDoPedido, totalDividido, valorMetroDoEstoque } from "../lib/helpers";
 import { useConfigPrecoCamisa } from "../hooks/useConfigPrecoCamisa";
 import FichaImprimivel from "./FichaImprimivel";
 
@@ -89,15 +89,32 @@ export default function DetalhePedido({
     if (p.statusAtualizadoCostureiraEm) set("statusAtualizadoCostureiraEm", null);
     // eslint-disable-next-line
   }, [p.id]);
-  // Doação/uso pessoal: marca como já entregue, sem cobrança — mesmos
-  // status que o resto do sistema já trata como "sem venda" (ver
+  // Doação/uso pessoal: marca que não cobra do cliente, SEM travar o
+  // status em "já entregue" — segue a produção normal (continua em
+  // Pedidos Fabi, ficha, etc.) até você marcar a entrega de verdade no
+  // seletor de Status abaixo. Só nesse momento (ver aplicarNovoStatus)
+  // o status vira "Entregue Doação"/"Entregue Uso Pessoal" sozinho, que
+  // é o que o resto do sistema já trata como "sem venda" (ver
   // statusPedidoSemVenda em lib/helpers.js). Limpa forma de pagamento e
   // valor a receber pra não sobrar lixo de uma troca de ideia.
-  function marcarSemVenda(novoStatus) {
-    set("status", novoStatus);
-    set("qtEntregue", novoStatus === "Aguardando Produção" ? 0 : p.quantidade);
+  function marcarSemVenda(tipo) {
+    set("semVendaTipo", tipo);
     set("formaPagamento", "");
     setSub("aReceber", "valor", "");
+  }
+  // Intercepta a troca de status: se o pedido é doação/uso pessoal e o
+  // dono escolhe "Entregue", grava direto o status terminal certo (sem
+  // isso, "Entregue" ficaria contando como venda normal em todo relatório).
+  function aplicarNovoStatus(novoStatus) {
+    if (novoStatus === "Entregue" && p.semVendaTipo === "Doação") {
+      set("status", "Entregue Doação");
+      return;
+    }
+    if (novoStatus === "Entregue" && p.semVendaTipo === "Uso Pessoal") {
+      set("status", "Entregue Uso Pessoal");
+      return;
+    }
+    set("status", novoStatus);
   }
   async function converter() {
     if (
@@ -145,6 +162,12 @@ export default function DetalhePedido({
           </div>
           <div className="flex items-center gap-2">
             <EditarNomeCliente clienteId={p.clienteId} nome={p.cliente} onRenomear={onRenomearCliente} />
+            {tipoSemVendaDoPedido(p) && (
+              <Pill
+                text={tipoSemVendaDoPedido(p) === "Doação" ? "🎁 Doação" : "Uso pessoal"}
+                style={{ bg: "#F6E3D9", fg: "#9C4A1E" }}
+              />
+            )}
             {p.recompra && <Pill text="↻ Recompra" style={{ bg: BRASS_SOFT, fg: BRASS }} />}
             {p.medidasNovas && <Pill text="⚠ Medidas Novas" style={{ bg: "#F6E3D9", fg: "#9C4A1E" }} />}
             {p.assinatura && <Pill text="📦 Assinatura" style={{ bg: BRASS_SOFT, fg: BRASS }} />}
@@ -225,7 +248,7 @@ export default function DetalhePedido({
             Status do pedido
           </div>
           <Field label="Status">
-            <select style={inputStyle} value={p.status} onChange={(e) => set("status", e.target.value)}>
+            <select style={inputStyle} value={p.status} onChange={(e) => aplicarNovoStatus(e.target.value)}>
               {STATUS.map((s) => (
                 <option key={s}>{s}</option>
               ))}
@@ -379,58 +402,59 @@ export default function DetalhePedido({
             <div className="flex gap-2 flex-wrap">
               <button
                 type="button"
-                onClick={() => marcarSemVenda("Aguardando Produção")}
+                onClick={() => marcarSemVenda("")}
                 style={{
                   padding: "7px 12px",
                   borderRadius: 6,
                   fontSize: 12.5,
                   fontWeight: 600,
-                  background: !statusPedidoSemVenda(p.status) ? "#15161A" : "#EDEAE0",
-                  color: !statusPedidoSemVenda(p.status) ? "#FFF" : INK_SOFT,
-                  border: `1px solid ${!statusPedidoSemVenda(p.status) ? "#15161A" : LINE}`,
+                  background: !p.semVendaTipo ? "#15161A" : "#EDEAE0",
+                  color: !p.semVendaTipo ? "#FFF" : INK_SOFT,
+                  border: `1px solid ${!p.semVendaTipo ? "#15161A" : LINE}`,
                 }}
               >
                 Venda normal
               </button>
               <button
                 type="button"
-                onClick={() => marcarSemVenda("Entregue Doação")}
+                onClick={() => marcarSemVenda("Doação")}
                 style={{
                   padding: "7px 12px",
                   borderRadius: 6,
                   fontSize: 12.5,
                   fontWeight: 600,
-                  background: p.status === "Entregue Doação" ? "#9C4A1E" : "#EDEAE0",
-                  color: p.status === "Entregue Doação" ? "#FFF" : INK_SOFT,
-                  border: `1px solid ${p.status === "Entregue Doação" ? "#9C4A1E" : LINE}`,
+                  background: p.semVendaTipo === "Doação" ? "#9C4A1E" : "#EDEAE0",
+                  color: p.semVendaTipo === "Doação" ? "#FFF" : INK_SOFT,
+                  border: `1px solid ${p.semVendaTipo === "Doação" ? "#9C4A1E" : LINE}`,
                 }}
               >
                 🎁 Doação
               </button>
               <button
                 type="button"
-                onClick={() => marcarSemVenda("Entregue Uso Pessoal")}
+                onClick={() => marcarSemVenda("Uso Pessoal")}
                 style={{
                   padding: "7px 12px",
                   borderRadius: 6,
                   fontSize: 12.5,
                   fontWeight: 600,
-                  background: p.status === "Entregue Uso Pessoal" ? "#9C4A1E" : "#EDEAE0",
-                  color: p.status === "Entregue Uso Pessoal" ? "#FFF" : INK_SOFT,
-                  border: `1px solid ${p.status === "Entregue Uso Pessoal" ? "#9C4A1E" : LINE}`,
+                  background: p.semVendaTipo === "Uso Pessoal" ? "#9C4A1E" : "#EDEAE0",
+                  color: p.semVendaTipo === "Uso Pessoal" ? "#FFF" : INK_SOFT,
+                  border: `1px solid ${p.semVendaTipo === "Uso Pessoal" ? "#9C4A1E" : LINE}`,
                 }}
               >
                 Uso pessoal
               </button>
             </div>
-            {statusPedidoSemVenda(p.status) && (
+            {p.semVendaTipo && (
               <span style={{ fontSize: 10, color: TEXT_MUTED }}>
-                Marcado como entregue, sem cobrança do cliente — não conta como faturamento em nenhum relatório, mas
-                o custo de produção continua contando normal.
+                Segue a produção normal, sem cobrança do cliente — não conta como faturamento em nenhum relatório
+                (mas o custo de produção continua contando normal). Vira "{p.semVendaTipo === "Doação" ? "Entregue Doação" : "Entregue Uso Pessoal"}"
+                sozinho quando você marcar o Status acima como "Entregue".
               </span>
             )}
           </Field>
-          {statusPedidoSemVenda(p.status) ? (
+          {(p.semVendaTipo || statusPedidoSemVenda(p.status)) ? (
             <div className="mb-3 p-3" style={{ background: "#F6E3D9", borderRadius: 8, fontSize: 12, color: "#9C4A1E" }}>
               Sem cobrança do cliente — não precisa preencher valor a receber nem forma de pagamento.
             </div>
@@ -464,7 +488,7 @@ export default function DetalhePedido({
             labelFormaRestante="2ª forma de pagamento"
           />
           )}
-          {!statusPedidoSemVenda(p.status) && (
+          {!(p.semVendaTipo || statusPedidoSemVenda(p.status)) && (
             <TaxaCartaoRecebido valorVenda={p.aReceber.valor} valorLiquidoRecebido={p.valorLiquidoRecebido} onChange={(v) => set("valorLiquidoRecebido", v)} />
           )}
           <Field label="Data para cobrar (aparece em Contas a Receber)">
@@ -474,7 +498,7 @@ export default function DetalhePedido({
             <input type="date" style={inputStyle} value={p.dataRecebimento || ""} onChange={(e) => set("dataRecebimento", e.target.value)} />
           </Field>
           <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${LINE}` }}>
-            {statusPedidoSemVenda(p.status) ? (
+            {(p.semVendaTipo || statusPedidoSemVenda(p.status)) ? (
               <Field label="Forma de pagamento">
                 <div style={{ fontSize: 12, color: TEXT_MUTED, paddingTop: 8 }}>Não se aplica — pedido sem venda.</div>
               </Field>

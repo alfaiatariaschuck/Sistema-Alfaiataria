@@ -3,7 +3,7 @@ import { AlertTriangle, CalendarClock, ChevronRight, Lock, Search, Unlock } from
 import { Card, Empty, PageTitle, Pill } from "../components/ui";
 import { FiltroStatusMulti } from "../components/FiltroStatusMulti";
 import { LINE, STATUS, STATUS_STYLE, STATUS_TECIDO, TEXT_MUTED, inputStyle } from "../lib/constants";
-import { diasAte, fmtData, pedidoFechado } from "../lib/helpers";
+import { diasAte, fmtData, pedidoFechado, tipoSemVendaDoPedido } from "../lib/helpers";
 import DetalhePedido from "./DetalhePedido";
 import CronogramaImprimivel from "./CronogramaImprimivel";
 import OutrasPendencias from "../components/OutrasPendencias";
@@ -217,6 +217,12 @@ export default function Pedidos({ pedidos, selecionado, setSelecionado, titulo =
                   <span style={{ color: "#A9793E", fontSize: 12 }} title="Cliente recompra">
                     ↻
                   </span>
+                )}
+                {tipoSemVendaDoPedido(p) && (
+                  <Pill
+                    text={tipoSemVendaDoPedido(p) === "Doação" ? "🎁 Doação" : "Uso pessoal"}
+                    style={{ bg: "#F6E3D9", fg: "#9C4A1E" }}
+                  />
                 )}
                 {naoEnviado && <Pill text="📨 Não enviado" style={{ bg: "#DCE4EE", fg: "#2E4A6B" }} />}
                 {p.statusAtualizadoCostureiraEm && (

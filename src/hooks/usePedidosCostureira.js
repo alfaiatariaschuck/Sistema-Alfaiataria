@@ -8,7 +8,7 @@ import { supabase } from "../supabaseClient";
 // enxerga os próprios pedidos liberados), essa tela nem pede esses
 // campos, então eles nunca chegam a trafegar até o navegador dela.
 const SELECT_COSTUREIRA =
-  "id, cliente_id, vendedor, data_pedido, previsao_entrega, quantidade, qt_entregue, status, recompra, medidas_novas, medidas, observacoes, observacoes_costureira, status_tecido, clientes(nome), tecidos(codigo, qtd, numero, pesponto, colarinho, colarinho_obs, punho, monograma, manga, vista)";
+  "id, cliente_id, vendedor, data_pedido, previsao_entrega, quantidade, qt_entregue, status, recompra, medidas_novas, medidas, observacoes, observacoes_costureira, status_tecido, sem_venda_tipo, clientes(nome), tecidos(codigo, qtd, numero, pesponto, colarinho, colarinho_obs, punho, monograma, manga, vista)";
 
 function rowParaPedidoCostureira(row) {
   return {
@@ -26,6 +26,7 @@ function rowParaPedidoCostureira(row) {
     medidas: row.medidas || {},
     observacoes: row.observacoes || "",
     observacoesCostureira: row.observacoes_costureira || "",
+    semVendaTipo: row.sem_venda_tipo || "",
     statusTecido: row.status_tecido || "aguardando",
     tecidos: (row.tecidos || []).map((t) => ({
       codigo: t.codigo || "",
