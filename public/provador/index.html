@@ -122,6 +122,9 @@ button,input,select{font:inherit;color:inherit}
 .swb{display:flex;flex-direction:column;gap:6px;padding:0;border:0;background:none;cursor:pointer;text-align:left;min-width:0}
 .swb .im{width:100%;aspect-ratio:1/1;border-radius:4px;border:1px solid var(--line);background-color:var(--soft);background-repeat:repeat;background-position:0 0}
 .swb[aria-pressed="true"] .im{outline:2px solid var(--navy);outline-offset:2px}
+.swc{position:relative}
+.sw-del{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.92);color:#6b1f1f;font-size:14px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.sw-del:hover{background:#fff}
 .swb .n{font-size:13px;font-weight:500;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .swb .c{font-family:var(--f-mono);font-size:11px;color:var(--muted)}
 .ex-badge{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--brass)}
@@ -854,6 +857,12 @@ function swatchEl(fb, isEx){
   b.querySelector('.c').textContent = (fb.codigo? fb.codigo+' · ' : '') + fmtCm(fb.cm||10);
   b.onclick = ()=>selectFabric(fb);
   w.appendChild(b);
+  if(!isEx && canWrite()){
+    const del = document.createElement('button'); del.type='button'; del.className='sw-del'; del.textContent='✕';
+    del.setAttribute('aria-label','Excluir '+fb.nome);
+    del.onclick = (e)=>{ e.stopPropagation(); if(confirm('Excluir o tecido "'+fb.nome+'"?')) removeFabric(fb) };
+    w.appendChild(del);
+  }
   if(!isEx && S.organizing && canWrite()){
     const o = document.createElement('div'); o.className='org';
     const rn = document.createElement('button'); rn.className='btn'; rn.type='button'; rn.textContent='Renomear';
