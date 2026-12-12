@@ -577,13 +577,20 @@ export default function Shell() {
     setTab("planos-assinatura");
   }
 
-  async function emitirPedidoDoPlano(plano) {
+  // tecidoIndex (opcional): qual item da lista de tecidos do plano (já
+  // lançada com código, fornecedor etc.) vira o pedido deste mês — pedido
+  // do Tales pra poder escolher, em vez de misturar tudo numa emissão só.
+  // Sem índice (plano antigo, sem tecido discriminado por item), mantém o
+  // comportamento de sempre: manda a lista inteira, quantidade 1.
+  async function emitirPedidoDoPlano(plano, tecidoIndex) {
+    const item = tecidoIndex != null ? plano.tecidos?.[tecidoIndex] : null;
+    const quantidade = item ? Number(item.qtd) || 1 : 1;
     const { id } = await criarPedido({
       cliente: plano.cliente,
       vendedor: plano.vendedor,
       dataPedido: hojeISO(),
       previsaoEntrega: "",
-      quantidade: 1,
+      quantidade,
       status: "Aguardando Produção",
       qtEntregue: 0,
       // A venda já foi contada na data da venda do plano — a emissão mensal
@@ -606,10 +613,11 @@ export default function Shell() {
       statusRestanteFabiana: "Pendente",
       medidas: plano.medidas,
       descricao: plano.descricao,
-      tecidos: plano.tecidos && plano.tecidos.length ? plano.tecidos : [{ codigo: "", qtd: 1, numero: "", fornecedor: "", comprado: false }],
+      tecidos: item ? [item] : plano.tecidos && plano.tecidos.length ? plano.tecidos : [{ codigo: "", qtd: 1, numero: "", fornecedor: "", comprado: false }],
       observacoes: plano.observacoes,
     });
-    await atualizarCampoPlano(plano.id, "qtEntregue", (plano.qtEntregue || 0) + 1);
+    if (tecidoIndex != null) await atualizarTecidoPlano(plano.id, tecidoIndex, "emitido", true);
+    await atualizarCampoPlano(plano.id, "qtEntregue", (plano.qtEntregue || 0) + quantidade);
     await recarregarNomesClientes();
     irPara(id);
   }

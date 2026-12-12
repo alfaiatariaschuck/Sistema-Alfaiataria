@@ -10,13 +10,36 @@ export default function PlanosAssinatura({ planos, onCampo, onMedida, onDescrica
   const [busca, setBusca] = useState("");
   const [emitindo, setEmitindo] = useState(null);
   const [expandido, setExpandido] = useState(null);
+  const [escolhendoTecido, setEscolhendoTecido] = useState(null); // id do plano com o seletor de item aberto
   const [mostrarInativos, setMostrarInativos] = useState(false);
 
-  async function emitir(plano) {
-    if (!confirm(`Emitir o pedido deste mês pro plano de ${plano.cliente}? Isso cria um pedido de verdade na aba Pedidos.`)) return;
+  function tecidosPendentes(plano) {
+    return (plano.tecidos || []).map((t, i) => ({ ...t, _i: i })).filter((t) => !t.emitido);
+  }
+
+  // Clicar em "Emitir pedido do mês": se o plano já tem itens de tecido
+  // lançados (código, fornecedor etc. de quando você cadastrou o pedido
+  // inteiro de uma vez), abre a lista pra você escolher QUAL item vira o
+  // pedido deste mês — em vez de sempre misturar tudo numa emissão
+  // genérica. Sem itens pendentes (plano antigo, ou já emitiu tudo), cai
+  // no comportamento de sempre.
+  function clicarEmitir(plano) {
+    const pendentes = tecidosPendentes(plano);
+    if (pendentes.length === 0) {
+      emitir(plano);
+      return;
+    }
+    setEscolhendoTecido((atual) => (atual === plano.id ? null : plano.id));
+  }
+
+  async function emitir(plano, tecidoIndex) {
+    const item = tecidoIndex != null ? plano.tecidos[tecidoIndex] : null;
+    const descricaoItem = item ? ` (${item.codigo || "tecido sem código"}${item.qtd > 1 ? ` · ${item.qtd} un.` : ""})` : "";
+    if (!confirm(`Emitir o pedido deste mês${descricaoItem} pro plano de ${plano.cliente}? Isso cria um pedido de verdade na aba Pedidos.`)) return;
     setEmitindo(plano.id);
     try {
-      await onEmitir(plano);
+      await onEmitir(plano, tecidoIndex);
+      setEscolhendoTecido(null);
     } finally {
       setEmitindo(null);
     }
@@ -118,7 +141,7 @@ export default function PlanosAssinatura({ planos, onCampo, onMedida, onDescrica
                   {pl.ativo ? (
                     <>
                       <button
-                        onClick={() => emitir(pl)}
+                        onClick={() => clicarEmitir(pl)}
                         disabled={emitindo === pl.id}
                         className="flex items-center gap-1.5"
                         style={{ background: BRASS, color: "#FFF", padding: "8px 14px", borderRadius: 6, fontWeight: 600, fontSize: 12, opacity: emitindo === pl.id ? 0.7 : 1 }}
@@ -162,6 +185,37 @@ export default function PlanosAssinatura({ planos, onCampo, onMedida, onDescrica
                   </button>
                 </div>
               </div>
+
+              {escolhendoTecido === pl.id && (
+                <div className="px-5 pb-4" style={{ background: "#FCFAF5" }}>
+                  <div style={{ fontSize: 12, color: INK_SOFT, marginBottom: 8 }}>
+                    Qual pedido lançado vira o pedido deste mês pra {pl.cliente}?
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    {tecidosPendentes(pl).map((t) => (
+                      <button
+                        key={t._i}
+                        onClick={() => emitir(pl, t._i)}
+                        disabled={emitindo === pl.id}
+                        className="flex items-center justify-between gap-2 text-left"
+                        style={{ background: "#FFF", border: `1px solid ${LINE}`, borderRadius: 6, padding: "8px 12px" }}
+                      >
+                        <span style={{ fontSize: 13 }}>
+                          <strong>{t.codigo || "sem código"}</strong>
+                          {t.fornecedor ? ` · ${t.fornecedor}` : ""}
+                          {t.numero ? ` · ${t.numero}` : ""}
+                        </span>
+                        <span className="fx-mono" style={{ fontSize: 12, color: TEXT_MUTED }}>
+                          {t.qtd || 1} un.
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <button onClick={() => setEscolhendoTecido(null)} style={{ fontSize: 12, color: TEXT_MUTED, marginTop: 8 }}>
+                    cancelar
+                  </button>
+                </div>
+              )}
 
               {aberto && (
                 <div className="px-5 pb-5" style={{ background: "#FCFAF5" }}>
@@ -265,7 +319,10 @@ export default function PlanosAssinatura({ planos, onCampo, onMedida, onDescrica
                   </datalist>
                   {(pl.tecidos || []).map((t, i) => (
                     <div key={i} className="grid grid-cols-2 md:grid-cols-5 gap-2 mb-2 pb-2 items-center" style={{ borderBottom: `1px solid ${LINE}` }}>
-                      <input style={inputStyle} placeholder="Código" value={t.codigo} onChange={(e) => onTecido(pl.id, i, "codigo", e.target.value)} />
+                      <div className="flex items-center gap-1.5">
+                        <input style={inputStyle} placeholder="Código" value={t.codigo} onChange={(e) => onTecido(pl.id, i, "codigo", e.target.value)} />
+                        {t.emitido && <Pill text="✓ emitido" style={{ bg: "#DCEBDD", fg: "#2C6E31" }} />}
+                      </div>
                       <input
                         style={{ ...inputStyle, background: BRASS_SOFT }}
                         list="lista-fornecedores"
