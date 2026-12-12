@@ -602,7 +602,13 @@ function drawLoupe(){
 function dk(){ const m = MODELS[S.model]; if(!(m.peca==='camisa' && m.maps)) return S.model; const v = (S.vista && S.vista!=='lisa') ? S.vista : '', d = S.punho==='duplo'; return d ? S.model+'|'+v+'|duplo' : (v ? S.model+'|'+v : S.model) }
 function contrastOn(d){ return !!(d && d.zc && MODELS[S.model].peca==='camisa' && (S.ctCol||S.ctCuf)) }
 function render(){
-  const d = data[dk()]; if(!d || !S.fabric || !S.fabric.canvas) return;
+  const d = data[dk()];
+  // A peça (modelo) já carregou mesmo que o tecido ainda não esteja pronto
+  // (foto ainda processando, ou falhou) — sem isso, trocar de peça podia
+  // deixar "Preparando a peça…" preso na tela pra sempre, mesmo com a peça
+  // nova já carregada, só esperando o tecido.
+  if(d) $('loading').hidden = true;
+  if(!d || !S.fabric || !S.fabric.canvas) return;
   const {src, mult} = tileSource();
   const sc = scaledTile(src, Math.max(6, S.cm*PX_PER_CM)*mult);
   const pat = wx.createPattern(sc,'repeat');
