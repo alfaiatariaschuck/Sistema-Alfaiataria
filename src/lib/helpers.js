@@ -211,8 +211,12 @@ export function estimativaCustoPedidoCamisa(tecidos, modelosCamisa, { metragemPa
 
     let custoTecidoLinha;
     if (metrosReais !== null && valorMetroLinha > 0) {
-      // dado real já lançado nessa linha do pedido — mais preciso que a estimativa
-      custoTecidoLinha = metrosReais * valorMetroLinha;
+      // dado real já lançado nessa linha do pedido — "Medida" é por
+      // camisa (mesma unidade da metragem padrão), então multiplica pela
+      // quantidade igual o resto da conta já faz (aviamento, mão de
+      // obra). Sem isso, lançar 4 camisas do mesmo tecido numa linha só
+      // (qtd 4) saía com o custo de tecido de 1 camisa só.
+      custoTecidoLinha = metrosReais * valorMetroLinha * qtd;
     } else {
       const temRef = modelo && modelo.valorReferenciaMetro !== "" && modelo.valorReferenciaMetro != null;
       const valorRef = temRef ? parseFloat(modelo.valorReferenciaMetro) : valorMetroLinha;
