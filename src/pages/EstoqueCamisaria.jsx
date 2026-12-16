@@ -201,34 +201,52 @@ export default function EstoqueCamisaria({
             O que está acabando — resumo pra compra
           </div>
           <div style={{ fontSize: 11, color: TEXT_MUTED, marginBottom: 14 }}>
-            Tecidos com menos de 1 rolo sobrando, do que falta menos pro que falta mais — saldo e comprometido (já
-            lançado em pedido/peça/plano, ainda sem baixa confirmada) lado a lado.
+            Tecidos com menos de 1 rolo sobrando, do que falta menos pro que falta mais. "Disponível real" já desconta
+            o comprometido (lançado em pedido/peça/plano, ainda sem baixa confirmada) do saldo.
           </div>
-          {[...baixoEstoque]
-            .sort((a, b) => a.saldoMetros - b.saldoMetros)
-            .map((item, i, arr) => {
-              const comprometido = comprometidoDe(item);
-              return (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between py-2 flex-wrap gap-2"
-                  style={{ borderBottom: i < arr.length - 1 ? `1px solid ${LINE}` : "none" }}
-                >
-                  <div>
-                    <span style={{ fontWeight: 600, fontSize: 13 }}>{item.codigo}</span>
-                    <span style={{ fontSize: 11, color: TEXT_MUTED }}> · {item.fornecedor || "fornecedor não informado"}</span>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <span className="fx-mono" style={{ fontWeight: 700, fontSize: 13, color: VERMELHO }}>
-                      {item.saldoMetros.toFixed(1)}m restantes
-                    </span>
-                    <span className="fx-mono" style={{ fontWeight: 700, fontSize: 13, color: comprometido > 0 ? BRASS : TEXT_MUTED }}>
-                      {comprometido.toFixed(1)}m comprometido
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr style={{ borderBottom: `2px solid ${LINE}` }}>
+                  <th style={{ textAlign: "left", padding: "6px 8px", fontSize: 11, color: TEXT_MUTED, fontWeight: 600 }}>Tecido</th>
+                  <th style={{ textAlign: "right", padding: "6px 8px", fontSize: 11, color: TEXT_MUTED, fontWeight: 600 }}>Saldo</th>
+                  <th style={{ textAlign: "right", padding: "6px 8px", fontSize: 11, color: TEXT_MUTED, fontWeight: 600 }}>Comprometido</th>
+                  <th style={{ textAlign: "right", padding: "6px 8px", fontSize: 11, color: TEXT_MUTED, fontWeight: 600 }}>Disponível real</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...baixoEstoque]
+                  .sort((a, b) => a.saldoMetros - b.saldoMetros)
+                  .map((item, i, arr) => {
+                    const comprometido = comprometidoDe(item);
+                    const disponivelReal = item.saldoMetros - comprometido;
+                    return (
+                      <tr key={item.id} style={{ borderBottom: i < arr.length - 1 ? `1px solid ${LINE}` : "none" }}>
+                        <td style={{ padding: "8px" }}>
+                          <div style={{ fontWeight: 600, fontSize: 13 }}>{item.codigo}</div>
+                          <div style={{ fontSize: 11, color: TEXT_MUTED }}>{item.fornecedor || "fornecedor não informado"}</div>
+                        </td>
+                        <td className="fx-mono" style={{ padding: "8px", textAlign: "right", fontSize: 13, fontWeight: 600 }}>
+                          {item.saldoMetros.toFixed(1)}m
+                        </td>
+                        <td
+                          className="fx-mono"
+                          style={{ padding: "8px", textAlign: "right", fontSize: 13, fontWeight: 600, color: comprometido > 0 ? BRASS : TEXT_MUTED }}
+                        >
+                          {comprometido.toFixed(1)}m
+                        </td>
+                        <td
+                          className="fx-mono"
+                          style={{ padding: "8px", textAlign: "right", fontSize: 14, fontWeight: 700, color: disponivelReal < 0 ? VERMELHO : VERDE }}
+                        >
+                          {disponivelReal.toFixed(1)}m
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
         </Card>
       )}
 
