@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { AlertTriangle, ArrowDownCircle, ArrowUpCircle, ChevronDown, ChevronUp, FileText, MessageCircle, Package, Pencil, Plus, Shirt, TrendingDown, TrendingUp, Trash2, Wallet } from "lucide-react";
 import { Card, Empty, Field, PageTitle, Pill, StatCard } from "../components/ui";
 import { BRASS, FORNECEDORES_TECIDO, INK, LINE, TEXT_MUTED, inputStyle } from "../lib/constants";
-import { brl, fmtData, mediaCamisasVendidasPorMes, precoVendaMedioPorTecido } from "../lib/helpers";
+import { brl, fmtData, mediaCamisasVendidasPorMes, metragemParaNumero, precoVendaMedioPorTecido } from "../lib/helpers";
 import { useConfigPrecoCamisa } from "../hooks/useConfigPrecoCamisa";
 import { supabase } from "../supabaseClient";
 import RelatorioEstoqueImprimivel from "./RelatorioEstoqueImprimivel";
@@ -17,6 +17,8 @@ export default function EstoqueCamisaria({
   precosHistorico,
   consumoPorTecido,
   pedidos = [],
+  pecas = [],
+  planos = [],
   onCadastrar,
   onRegistrarCompra,
   onAtualizarValorMetro,
@@ -62,6 +64,27 @@ export default function EstoqueCamisaria({
   const totalMetros = estoque.reduce((s, e) => s + e.saldoMetros, 0);
   const valorTotalEstoque = estoque.reduce((s, e) => s + e.saldoMetros * (e.valorMetro || 0), 0);
   const baixoEstoque = estoque.filter((e) => e.saldoMetros < e.metrosPorRolo);
+
+  // Comprometido por código — mesma conta de "Baixa de Estoque" em
+  // Compras.jsx: metragem já lançada em pedido/peça/plano com esse
+  // código, ainda sem baixa confirmada (metrosBaixados vazio). Pedido do
+  // Tales: ver o saldo (o que falta) e o comprometido lado a lado, sem
+  // precisar ir em Compras conferir.
+  const comprometidoPorCodigo = (() => {
+    const mapa = new Map();
+    function somar(codigo, metragem) {
+      const chave = (codigo || "").trim().toLowerCase();
+      if (!chave) return;
+      mapa.set(chave, (mapa.get(chave) || 0) + (metragemParaNumero(metragem) || 0));
+    }
+    pedidos.forEach((p) => (p.tecidos || []).forEach((t) => { if (t.metrosBaixados == null) somar(t.codigo, t.metragem); }));
+    pecas.forEach((p) => (p.tecidos || []).forEach((t) => { if (t.metrosBaixados == null) somar(t.codigo, t.metragem); }));
+    planos.forEach((pl) => (pl.tecidos || []).forEach((t) => { if (t.metrosBaixados == null) somar(t.codigo, t.metragem); }));
+    return mapa;
+  })();
+  function comprometidoDe(item) {
+    return comprometidoPorCodigo.get(item.codigo.trim().toLowerCase()) || 0;
+  }
 
   // Potencial de faturamento — se todo esse tecido virar camisa (mesma
   // conta da Estimativa de Custo do Pedido: metragem padrão × valor/metro
@@ -178,25 +201,34 @@ export default function EstoqueCamisaria({
             O que está acabando — resumo pra compra
           </div>
           <div style={{ fontSize: 11, color: TEXT_MUTED, marginBottom: 14 }}>
-            Tecidos com menos de 1 rolo sobrando, do que falta menos pro que falta mais.
+            Tecidos com menos de 1 rolo sobrando, do que falta menos pro que falta mais — saldo e comprometido (já
+            lançado em pedido/peça/plano, ainda sem baixa confirmada) lado a lado.
           </div>
           {[...baixoEstoque]
             .sort((a, b) => a.saldoMetros - b.saldoMetros)
-            .map((item, i, arr) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between py-2"
-                style={{ borderBottom: i < arr.length - 1 ? `1px solid ${LINE}` : "none" }}
-              >
-                <div>
-                  <span style={{ fontWeight: 600, fontSize: 13 }}>{item.codigo}</span>
-                  <span style={{ fontSize: 11, color: TEXT_MUTED }}> · {item.fornecedor || "fornecedor não informado"}</span>
+            .map((item, i, arr) => {
+              const comprometido = comprometidoDe(item);
+              return (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between py-2 flex-wrap gap-2"
+                  style={{ borderBottom: i < arr.length - 1 ? `1px solid ${LINE}` : "none" }}
+                >
+                  <div>
+                    <span style={{ fontWeight: 600, fontSize: 13 }}>{item.codigo}</span>
+                    <span style={{ fontSize: 11, color: TEXT_MUTED }}> · {item.fornecedor || "fornecedor não informado"}</span>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <span className="fx-mono" style={{ fontWeight: 700, fontSize: 13, color: VERMELHO }}>
+                      {item.saldoMetros.toFixed(1)}m restantes
+                    </span>
+                    <span className="fx-mono" style={{ fontWeight: 700, fontSize: 13, color: comprometido > 0 ? BRASS : TEXT_MUTED }}>
+                      {comprometido.toFixed(1)}m comprometido
+                    </span>
+                  </div>
                 </div>
-                <span className="fx-mono" style={{ fontWeight: 700, fontSize: 13, color: VERMELHO }}>
-                  {item.saldoMetros.toFixed(1)}m restantes
-                </span>
-              </div>
-            ))}
+              );
+            })}
         </Card>
       )}
 

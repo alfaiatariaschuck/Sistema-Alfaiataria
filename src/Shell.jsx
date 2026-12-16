@@ -1119,6 +1119,8 @@ export default function Shell() {
                   precosHistorico={precosHistorico}
                   consumoPorTecido={consumoPorTecido}
                   pedidos={pedidos}
+                  pecas={pecas}
+                  planos={planos}
                   onCadastrar={cadastrarTecido}
                   onRegistrarCompra={registrarCompra}
                   onAtualizarValorMetro={atualizarValorMetro}
