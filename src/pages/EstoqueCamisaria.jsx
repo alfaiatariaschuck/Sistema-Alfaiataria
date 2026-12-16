@@ -172,6 +172,34 @@ export default function EstoqueCamisaria({
         <StatCard label="Valor total em estoque" value={brl(valorTotalEstoque)} icon={Wallet} />
       </div>
 
+      {baixoEstoque.length > 0 && (
+        <Card style={{ padding: 20 }} className="mb-6">
+          <div className="fx-serif mb-1" style={{ fontSize: 15, fontWeight: 600 }}>
+            O que está acabando — resumo pra compra
+          </div>
+          <div style={{ fontSize: 11, color: TEXT_MUTED, marginBottom: 14 }}>
+            Tecidos com menos de 1 rolo sobrando, do que falta menos pro que falta mais.
+          </div>
+          {[...baixoEstoque]
+            .sort((a, b) => a.saldoMetros - b.saldoMetros)
+            .map((item, i, arr) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between py-2"
+                style={{ borderBottom: i < arr.length - 1 ? `1px solid ${LINE}` : "none" }}
+              >
+                <div>
+                  <span style={{ fontWeight: 600, fontSize: 13 }}>{item.codigo}</span>
+                  <span style={{ fontSize: 11, color: TEXT_MUTED }}> · {item.fornecedor || "fornecedor não informado"}</span>
+                </div>
+                <span className="fx-mono" style={{ fontWeight: 700, fontSize: 13, color: VERMELHO }}>
+                  {item.saldoMetros.toFixed(1)}m restantes
+                </span>
+              </div>
+            ))}
+        </Card>
+      )}
+
       <Card style={{ padding: 16 }} className="mb-6">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
