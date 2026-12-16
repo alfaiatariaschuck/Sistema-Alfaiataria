@@ -52,12 +52,22 @@ export default function EstoqueCamisaria({
     })();
   }, []);
 
-  // Relatório só com código e saldo em metros — de propósito sem valor
-  // por metro, valor em estoque nem nada de gestão, pra poder mandar pra
-  // Fabi acompanhar o que tem disponível sem expor preço/custo.
+  // Relatório só com código, saldo e disponível real (desconta o
+  // comprometido) — de propósito sem valor por metro, valor em estoque
+  // nem nada de gestão financeira, pra poder mandar pra Fabi acompanhar
+  // o que tem disponível pra cortar sem expor preço/custo. Atualizado
+  // (01/12/2026) pra ela ver o mesmo disponível real que o Tales vê.
   function mensagemEstoqueFabi() {
     const disponiveis = [...estoque].filter((e) => e.saldoMetros > 0).sort((a, b) => a.codigo.localeCompare(b.codigo));
-    const linhas = disponiveis.map((e) => `${e.codigo} — ${e.saldoMetros.toFixed(1)}m`).join("\n");
+    const linhas = disponiveis
+      .map((e) => {
+        const comprometido = comprometidoDe(e);
+        const disponivelReal = e.saldoMetros - comprometido;
+        return comprometido > 0
+          ? `${e.codigo} — saldo ${e.saldoMetros.toFixed(1)}m · comprometido ${comprometido.toFixed(1)}m · disponível real ${disponivelReal.toFixed(1)}m`
+          : `${e.codigo} — ${e.saldoMetros.toFixed(1)}m`;
+      })
+      .join("\n");
     return `Estoque de tecido disponível:\n${linhas}`;
   }
 
@@ -286,7 +296,7 @@ export default function EstoqueCamisaria({
       </Card>
 
       {mostrarRelatorio && (
-        <RelatorioEstoqueImprimivel estoque={estoque} onFechar={() => setMostrarRelatorio(false)} />
+        <RelatorioEstoqueImprimivel estoque={estoque} comprometidoPorCodigo={comprometidoPorCodigo} onFechar={() => setMostrarRelatorio(false)} />
       )}
 
       {totalCamisasPossiveis > 0 && (
