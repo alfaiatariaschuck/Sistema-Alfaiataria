@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { CheckCircle2, Clock, Copy, PackageMinus, Printer, Search, Undo2 } from "lucide-react";
 import { Card, Empty, PageTitle, Pill } from "../components/ui";
 import { BRASS, BRASS_SOFT, FORNECEDORES_TECIDO, INK, LINE, TEXT_MUTED, inputStyle } from "../lib/constants";
-import { brl, hojeISO, metragemParaNumero, pedidoFechado } from "../lib/helpers";
+import { brl, metragemParaNumero, pedidoFechado } from "../lib/helpers";
 import BaixaEstoqueTecido from "../components/BaixaEstoqueTecido";
 import RelatorioBaixaEstoqueImprimivel from "./RelatorioBaixaEstoqueImprimivel";
 import ResumoBaixaEstoqueImprimivel from "./ResumoBaixaEstoqueImprimivel";
@@ -65,6 +65,17 @@ export default function Compras({
 
   function chaveDe(item) {
     return item.origem + "-" + item.pedidoId + "-" + item.tecidoId;
+  }
+
+  // Data LOCAL (não UTC) de um timestamp — hojeISO()/toISOString() usam
+  // UTC, que depois das 21h no horário de Brasília (UTC-3) já vira o dia
+  // seguinte. O campo <input type="date"> sempre devolve a data local que
+  // a pessoa escolheu, então comparar com a data UTC do comprado_em dava
+  // "não acha nada" bem na janela de horário em que o Tales mais usa o
+  // sistema (fim de tarde/noite).
+  function dataLocalDe(isoString) {
+    const d = new Date(isoString);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
   const itens = [];
@@ -184,7 +195,7 @@ export default function Compras({
     // Só faz sentido filtrar por data de quando foi marcado comprado
     // nessa aba — ajuda a achar rápido "o que eu marquei hoje" sem
     // precisar lembrar o nome do cliente, pra desfazer um clique errado.
-    if (filtroStatus === "Comprado" && filtroDataComprado && i.compradoEm?.slice(0, 10) !== filtroDataComprado) return false;
+    if (filtroStatus === "Comprado" && filtroDataComprado && (!i.compradoEm || dataLocalDe(i.compradoEm) !== filtroDataComprado)) return false;
     if (busca && !i.cliente.toLowerCase().includes(busca.toLowerCase()) && !i.codigo.toLowerCase().includes(busca.toLowerCase())) return false;
     return true;
   });
@@ -613,7 +624,7 @@ export default function Compras({
             ) : (
               <button
                 type="button"
-                onClick={() => setFiltroDataComprado(hojeISO())}
+                onClick={() => setFiltroDataComprado(dataLocalDe(new Date()))}
                 style={{ background: BRASS_SOFT, color: BRASS, padding: "7px 12px", borderRadius: 6, fontSize: 12, fontWeight: 600, flexShrink: 0 }}
               >
                 Marcados hoje
