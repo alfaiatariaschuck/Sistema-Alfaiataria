@@ -120,6 +120,7 @@ function rowParaPeca(row) {
         metragem: t.metragem || "",
         valorMetro: t.valor_metro ?? "",
         comprado: !!t.comprado,
+        compradoEm: t.comprado_em || null,
         metrosBaixados: t.metros_baixados ?? null,
       })),
     medidasNovas: !!row.medidas_novas,
@@ -454,8 +455,9 @@ export function usePedidosAlfaiataria() {
         p.id === pecaId ? { ...p, tecidos: p.tecidos.map((t) => (t.id === tecidoId ? { ...t, [campo]: valor } : t)) } : p
       )
     );
-    // valorMetro é "valor_metro" (numeric) no banco — string vazia dá erro, tem que virar null.
-    const coluna = campo === "valorMetro" ? "valor_metro" : campo;
+    // valorMetro/compradoEm têm nome de coluna diferente do campo em JS —
+    // string vazia em valorMetro (numeric) também dá erro, tem que virar null.
+    const coluna = campo === "valorMetro" ? "valor_metro" : campo === "compradoEm" ? "comprado_em" : campo;
     const valorFinal = campo === "qtd" ? Number(valor) || 1 : campo === "valorMetro" ? (valor === "" ? null : Number(valor)) : valor;
     await comIndicador(async () => {
       const { error } = await supabase.from("tecidos").update({ [coluna]: valorFinal }).eq("id", tecidoId);

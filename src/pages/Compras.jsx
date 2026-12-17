@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { CheckCircle2, Clock, Copy, PackageMinus, Printer, Search, Undo2 } from "lucide-react";
 import { Card, Empty, PageTitle, Pill } from "../components/ui";
 import { BRASS, BRASS_SOFT, FORNECEDORES_TECIDO, INK, LINE, TEXT_MUTED, inputStyle } from "../lib/constants";
-import { brl, metragemParaNumero, pedidoFechado } from "../lib/helpers";
+import { brl, hojeISO, metragemParaNumero, pedidoFechado } from "../lib/helpers";
 import BaixaEstoqueTecido from "../components/BaixaEstoqueTecido";
 import RelatorioBaixaEstoqueImprimivel from "./RelatorioBaixaEstoqueImprimivel";
 import ResumoBaixaEstoqueImprimivel from "./ResumoBaixaEstoqueImprimivel";
@@ -55,6 +55,7 @@ export default function Compras({
   const [busca, setBusca] = useState("");
   const [filtroFornecedor, setFiltroFornecedor] = useState("Todos");
   const [filtroStatus, setFiltroStatus] = useState("Pendente");
+  const [filtroDataComprado, setFiltroDataComprado] = useState("");
   const [copiado, setCopiado] = useState(null);
   const [mostrarHistorico, setMostrarHistorico] = useState(false);
   const [desfazerDisponivel, setDesfazerDisponivel] = useState(null);
@@ -83,6 +84,7 @@ export default function Compras({
         valorMetro: t.valorMetro ?? "",
         fornecedor: normalizarFornecedor(t.fornecedor),
         comprado: !!t.comprado,
+        compradoEm: t.compradoEm || null,
         metrosBaixados: t.metrosBaixados,
         dataPedido: p.dataPedido,
         jaEntregue,
@@ -105,6 +107,7 @@ export default function Compras({
         valorMetro: t.valorMetro ?? "",
         fornecedor: normalizarFornecedor(t.fornecedor),
         comprado: !!t.comprado,
+        compradoEm: t.compradoEm || null,
         metrosBaixados: t.metrosBaixados,
         dataPedido: p.dataPedido,
         tipoPeca: p.tipoPeca,
@@ -133,6 +136,7 @@ export default function Compras({
         valorMetro: t.valorMetro ?? "",
         fornecedor: normalizarFornecedor(t.fornecedor),
         comprado: !!t.comprado,
+        compradoEm: t.compradoEm || null,
         metrosBaixados: t.metrosBaixados,
         dataPedido: pl.dataVenda,
         jaEntregue,
@@ -177,6 +181,10 @@ export default function Compras({
     if (filtroStatus === "Pendente" && i.jaEntregue && !recemAlternado) return false;
     if (filtroStatus === "Pendente" && i.comprado && !recemAlternado) return false;
     if (filtroStatus === "Comprado" && !i.comprado && !recemAlternado) return false;
+    // Só faz sentido filtrar por data de quando foi marcado comprado
+    // nessa aba — ajuda a achar rápido "o que eu marquei hoje" sem
+    // precisar lembrar o nome do cliente, pra desfazer um clique errado.
+    if (filtroStatus === "Comprado" && filtroDataComprado && i.compradoEm?.slice(0, 10) !== filtroDataComprado) return false;
     if (busca && !i.cliente.toLowerCase().includes(busca.toLowerCase()) && !i.codigo.toLowerCase().includes(busca.toLowerCase())) return false;
     return true;
   });
@@ -235,9 +243,21 @@ export default function Compras({
   }
 
   function alternarComprado(item) {
-    if (item.origem === "camisa") onTecidoPedido(item.pedidoId, item.tecidoId, "comprado", !item.comprado);
-    else if (item.origem === "plano") onTecidoPlano(item.pedidoId, item.tecidoId, "comprado", !item.comprado);
-    else onTecidoPeca(item.pedidoId, item.tecidoId, "comprado", !item.comprado);
+    const novoComprado = !item.comprado;
+    // Carimba quando foi marcado — é o que permite achar "o que eu marquei
+    // comprado hoje" pra desfazer um clique errado, sem precisar lembrar
+    // o nome do cliente (pedido do Tales, 17/12/2026).
+    const novaData = novoComprado ? new Date().toISOString() : null;
+    if (item.origem === "camisa") {
+      onTecidoPedido(item.pedidoId, item.tecidoId, "comprado", novoComprado);
+      onTecidoPedido(item.pedidoId, item.tecidoId, "compradoEm", novaData);
+    } else if (item.origem === "plano") {
+      onTecidoPlano(item.pedidoId, item.tecidoId, "comprado", novoComprado);
+      onTecidoPlano(item.pedidoId, item.tecidoId, "compradoEm", novaData);
+    } else {
+      onTecidoPeca(item.pedidoId, item.tecidoId, "comprado", novoComprado);
+      onTecidoPeca(item.pedidoId, item.tecidoId, "compradoEm", novaData);
+    }
 
     // Clicou errado? Por alguns segundos o item continua na tela (mesmo
     // que o filtro de status normalmente escondesse ele) com um botão
@@ -577,6 +597,30 @@ export default function Compras({
           <option>Comprado</option>
           <option>Todos</option>
         </select>
+        {filtroStatus === "Comprado" && (
+          <>
+            <input
+              type="date"
+              value={filtroDataComprado}
+              onChange={(e) => setFiltroDataComprado(e.target.value)}
+              title="Filtrar por dia que foi marcado comprado"
+              style={{ ...inputStyle, maxWidth: 160 }}
+            />
+            {filtroDataComprado ? (
+              <button type="button" onClick={() => setFiltroDataComprado("")} style={{ fontSize: 12, color: TEXT_MUTED, flexShrink: 0 }}>
+                limpar data
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setFiltroDataComprado(hojeISO())}
+                style={{ background: BRASS_SOFT, color: BRASS, padding: "7px 12px", borderRadius: 6, fontSize: 12, fontWeight: 600, flexShrink: 0 }}
+              >
+                Marcados hoje
+              </button>
+            )}
+          </>
+        )}
       </div>
 
       {historicoPreco.length > 0 && (
@@ -669,6 +713,12 @@ export default function Compras({
                 <div className="fx-mono" style={{ fontSize: 11, color: TEXT_MUTED }}>
                   Código {item.codigo || "—"} · Qtd {item.qtd} {item.numero ? `· Obs: ${item.numero}` : ""}
                 </div>
+                {item.comprado && item.compradoEm && (
+                  <div style={{ fontSize: 10, color: TEXT_MUTED }}>
+                    marcado comprado em {new Date(item.compradoEm).toLocaleDateString("pt-BR")} às{" "}
+                    {new Date(item.compradoEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+                  </div>
+                )}
               </button>
               <div className="flex flex-col items-start flex-shrink-0" style={{ width: 100 }}>
                 <label style={{ fontSize: 10, color: TEXT_MUTED, fontWeight: 600 }}>Medida</label>
