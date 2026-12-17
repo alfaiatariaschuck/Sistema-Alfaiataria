@@ -202,7 +202,7 @@ export default function Pedidos({ pedidos, selecionado, setSelecionado, titulo =
             className="w-full flex items-center justify-between px-5 py-3.5 text-left cursor-pointer"
             style={{
               borderBottom: i < filtrados.length - 1 ? `1px solid ${LINE}` : "none",
-              background: p.urgente ? "#F2D4D4" : naoEnviado ? "#F6E3D9" : tecido.bg,
+              background: p.urgente ? "#FF8A80" : naoEnviado ? "#F6E3D9" : tecido.bg,
             }}
           >
             <div>
