@@ -202,11 +202,26 @@ export default function Pedidos({ pedidos, selecionado, setSelecionado, titulo =
             className="w-full flex items-center justify-between px-5 py-3.5 text-left cursor-pointer"
             style={{
               borderBottom: i < filtrados.length - 1 ? `1px solid ${LINE}` : "none",
-              background: naoEnviado ? "#F6E3D9" : tecido.bg,
+              background: p.urgente ? "#F2D4D4" : naoEnviado ? "#F6E3D9" : tecido.bg,
             }}
           >
             <div>
               <div className="flex items-center gap-1.5">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    acoes.onCampo(p.id, "urgente", !p.urgente);
+                  }}
+                  title={p.urgente ? "Urgente — clique pra desmarcar" : "Marcar como urgente"}
+                  style={{
+                    width: 14,
+                    height: 14,
+                    borderRadius: 3,
+                    background: p.urgente ? VERMELHO : "transparent",
+                    border: `1.5px solid ${p.urgente ? VERMELHO : TEXT_MUTED}`,
+                    flexShrink: 0,
+                  }}
+                />
                 {atrasado40 && (
                   <span title={`${diasAberto} dias desde o pedido — mais de ${DIAS_LIMITE} dias sem entregar`} style={{ color: VERMELHO }}>
                     <AlertTriangle size={14} />
