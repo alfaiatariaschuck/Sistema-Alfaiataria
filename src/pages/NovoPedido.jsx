@@ -307,7 +307,7 @@ export default function NovoPedido({
                 </button>
               </div>
               <span style={{ fontSize: 10, color: TEXT_MUTED }}>
-                Detectado automaticamente pelo nome — toque pra corrigir se precisar. Vai marcado na ficha da Fabi. Na
+                Detectado automaticamente pelo nome — toque pra corrigir se precisar. Vai marcado na ficha impressa. Na
                 recompra as medidas e características do último pedido já vêm pré-preenchidas.
               </span>
             </Field>
@@ -566,7 +566,7 @@ export default function NovoPedido({
             <div className="mt-2 p-3" style={{ background: BRASS_SOFT, borderRadius: 8, fontSize: 12, color: INK_SOFT }}>
               Ao salvar, isso não vira um pedido — cria um <strong>Plano de Assinatura</strong> novo (fica guardado
               na aba Planos de Assinatura, sem entrar no painel geral). Depois, todo mês, você entra lá e clica em
-              "Emitir pedido do mês" pra gerar o pedido de verdade pra Fabi.
+              "Emitir pedido do mês" pra gerar o pedido de verdade pra produção.
             </div>
           )}
         </Card>
@@ -596,7 +596,7 @@ export default function NovoPedido({
           {p.medidasNovas && (
             <div className="mb-3 px-3 py-2" style={{ background: "#F6E3D9", color: "#9C4A1E", borderRadius: 6, fontSize: 12 }}>
               As medidas do pedido anterior continuam preenchidas — corrija abaixo só o que mudou. Isso vai aparecer
-              em destaque na ficha da Fabi.
+              em destaque na ficha impressa.
             </div>
           )}
           <ControleVozMedidas onMedida={setMedida} />
@@ -634,7 +634,7 @@ export default function NovoPedido({
             </button>
           </div>
           <div style={{ fontSize: 11, color: TEXT_MUTED }} className="mb-3">
-            O campo "Fornecedor" é só de uso interno — nunca aparece na ficha impressa pra Fabi.
+            O campo "Fornecedor" é só de uso interno — nunca aparece na ficha impressa.
           </div>
           <datalist id="lista-fornecedores">
             {FORNECEDORES_TECIDO.map((f) => (

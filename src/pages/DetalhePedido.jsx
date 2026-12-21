@@ -171,7 +171,7 @@ export default function DetalhePedido({
             {p.recompra && <Pill text="↻ Recompra" style={{ bg: BRASS_SOFT, fg: BRASS }} />}
             {p.medidasNovas && <Pill text="⚠ Medidas Novas" style={{ bg: "#F6E3D9", fg: "#9C4A1E" }} />}
             {p.assinatura && <Pill text="📦 Assinatura" style={{ bg: BRASS_SOFT, fg: BRASS }} />}
-            {!p.enviadoFabi && <Pill text="📨 Não enviado pra Fabi" style={{ bg: "#DCE4EE", fg: "#2E4A6B" }} />}
+            {!p.enviadoFabi && <Pill text="📨 Não enviado" style={{ bg: "#DCE4EE", fg: "#2E4A6B" }} />}
           </div>
         </div>
         <button
@@ -191,7 +191,7 @@ export default function DetalhePedido({
           className="flex items-center gap-2"
           style={{ background: BRASS, color: "#FFF", padding: "9px 18px", borderRadius: 8, fontWeight: 600, fontSize: 13 }}
         >
-          <Printer size={15} /> Gerar ficha em PDF (para a Fabi)
+          <Printer size={15} /> Gerar ficha em PDF
         </button>
         <button
           type="button"
@@ -206,7 +206,7 @@ export default function DetalhePedido({
             fontSize: 13,
           }}
         >
-          {p.enviadoFabi ? "↺ Marcar como não enviado" : "✓ Marcar como enviado pra Fabi"}
+          {p.enviadoFabi ? "↺ Marcar como não enviado" : "✓ Marcar como enviado"}
         </button>
         <select
           value={p.statusTecido || "aguardando"}
@@ -650,7 +650,7 @@ export default function DetalhePedido({
           </div>
           <label className="flex items-center gap-1.5" style={{ fontSize: 12, color: p.medidasNovas ? "#9C4A1E" : TEXT_MUTED, cursor: "pointer" }}>
             <input type="checkbox" checked={!!p.medidasNovas} onChange={(e) => set("medidasNovas", e.target.checked)} style={{ width: 14, height: 14, accentColor: "#9C4A1E" }} />
-            Medidas Novas (destaca na ficha da Fabi)
+            Medidas Novas (destaca na ficha impressa)
           </label>
         </div>
         <ControleVozMedidas onMedida={(label, valor) => onMedida(p.id, label, valor)} />
@@ -687,7 +687,7 @@ export default function DetalhePedido({
           </button>
         </div>
         <div style={{ fontSize: 11, color: TEXT_MUTED }} className="mb-3">
-          "Fornecedor" é uso interno seu — nunca aparece na ficha impressa pra Fabi. Marque "comprado" quando fechar a compra.
+          "Fornecedor" é uso interno seu — nunca aparece na ficha impressa. Marque "comprado" quando fechar a compra.
         </div>
         <datalist id="lista-fornecedores">
           {FORNECEDORES_TECIDO.map((f) => (
