@@ -577,14 +577,16 @@ export default function Shell() {
     setTab("planos-assinatura");
   }
 
-  // tecidoIndex (opcional): qual item da lista de tecidos do plano (já
-  // lançada com código, fornecedor etc.) vira o pedido deste mês — pedido
-  // do Tales pra poder escolher, em vez de misturar tudo numa emissão só.
-  // Sem índice (plano antigo, sem tecido discriminado por item), mantém o
+  // tecidoIndices (opcional): quais itens da lista de tecidos do plano (já
+  // lançada com código, fornecedor etc.) viram o pedido deste mês — pedido
+  // do Tales pra poder escolher (inclusive mais de um, ex: 2 camisas pro
+  // mesmo cliente nesse mês), em vez de misturar tudo numa emissão só.
+  // Sem índices (plano antigo, sem tecido discriminado por item), mantém o
   // comportamento de sempre: manda a lista inteira, quantidade 1.
-  async function emitirPedidoDoPlano(plano, tecidoIndex) {
-    const item = tecidoIndex != null ? plano.tecidos?.[tecidoIndex] : null;
-    const quantidade = item ? Number(item.qtd) || 1 : 1;
+  async function emitirPedidoDoPlano(plano, tecidoIndices) {
+    const indices = tecidoIndices == null ? [] : Array.isArray(tecidoIndices) ? tecidoIndices : [tecidoIndices];
+    const itensSelecionados = indices.map((i) => plano.tecidos?.[i]).filter(Boolean);
+    const quantidade = itensSelecionados.length ? itensSelecionados.reduce((s, it) => s + (Number(it.qtd) || 1), 0) : 1;
     const { id } = await criarPedido({
       cliente: plano.cliente,
       vendedor: plano.vendedor,
@@ -613,10 +615,14 @@ export default function Shell() {
       statusRestanteFabiana: "Pendente",
       medidas: plano.medidas,
       descricao: plano.descricao,
-      tecidos: item ? [item] : plano.tecidos && plano.tecidos.length ? plano.tecidos : [{ codigo: "", qtd: 1, numero: "", fornecedor: "", comprado: false }],
+      tecidos: itensSelecionados.length
+        ? itensSelecionados
+        : plano.tecidos && plano.tecidos.length
+          ? plano.tecidos
+          : [{ codigo: "", qtd: 1, numero: "", fornecedor: "", comprado: false }],
       observacoes: plano.observacoes,
     });
-    if (tecidoIndex != null) await atualizarTecidoPlano(plano.id, tecidoIndex, "emitido", true);
+    for (const i of indices) await atualizarTecidoPlano(plano.id, i, "emitido", true);
     await atualizarCampoPlano(plano.id, "qtEntregue", (plano.qtEntregue || 0) + quantidade);
     await recarregarNomesClientes();
     irPara(id);

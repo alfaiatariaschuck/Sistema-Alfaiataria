@@ -11,6 +11,7 @@ export default function PlanosAssinatura({ planos, onCampo, onMedida, onDescrica
   const [emitindo, setEmitindo] = useState(null);
   const [expandido, setExpandido] = useState(null);
   const [escolhendoTecido, setEscolhendoTecido] = useState(null); // id do plano com o seletor de item aberto
+  const [selecionados, setSelecionados] = useState(new Set()); // índices marcados no seletor aberto
   const [mostrarInativos, setMostrarInativos] = useState(false);
 
   function tecidosPendentes(plano) {
@@ -19,27 +20,42 @@ export default function PlanosAssinatura({ planos, onCampo, onMedida, onDescrica
 
   // Clicar em "Emitir pedido do mês": se o plano já tem itens de tecido
   // lançados (código, fornecedor etc. de quando você cadastrou o pedido
-  // inteiro de uma vez), abre a lista pra você escolher QUAL item vira o
-  // pedido deste mês — em vez de sempre misturar tudo numa emissão
+  // inteiro de uma vez), abre a lista pra você escolher QUAIS itens viram
+  // o pedido deste mês (pode ser mais de 1 — ex: 2 camisas pro mesmo
+  // cliente nesse mês) — em vez de sempre misturar tudo numa emissão
   // genérica. Sem itens pendentes (plano antigo, ou já emitiu tudo), cai
   // no comportamento de sempre.
   function clicarEmitir(plano) {
     const pendentes = tecidosPendentes(plano);
     if (pendentes.length === 0) {
-      emitir(plano);
+      emitir(plano, []);
       return;
     }
+    setSelecionados(new Set());
     setEscolhendoTecido((atual) => (atual === plano.id ? null : plano.id));
   }
 
-  async function emitir(plano, tecidoIndex) {
-    const item = tecidoIndex != null ? plano.tecidos[tecidoIndex] : null;
-    const descricaoItem = item ? ` (${item.codigo || "tecido sem código"}${item.qtd > 1 ? ` · ${item.qtd} un.` : ""})` : "";
+  function toggleSelecionado(i) {
+    setSelecionados((prev) => {
+      const next = new Set(prev);
+      if (next.has(i)) next.delete(i);
+      else next.add(i);
+      return next;
+    });
+  }
+
+  async function emitir(plano, tecidoIndices) {
+    const itens = (tecidoIndices || []).map((i) => plano.tecidos[i]);
+    const totalUn = itens.reduce((s, it) => s + (parseFloat(it.qtd) || 1), 0);
+    const descricaoItem = itens.length
+      ? ` (${itens.map((it) => it.codigo || "tecido sem código").join(", ")}${totalUn > 1 ? ` · ${totalUn} un.` : ""})`
+      : "";
     if (!confirm(`Emitir o pedido deste mês${descricaoItem} pro plano de ${plano.cliente}? Isso cria um pedido de verdade na aba Pedidos.`)) return;
     setEmitindo(plano.id);
     try {
-      await onEmitir(plano, tecidoIndex);
+      await onEmitir(plano, tecidoIndices);
       setEscolhendoTecido(null);
+      setSelecionados(new Set());
     } finally {
       setEmitindo(null);
     }
@@ -189,31 +205,60 @@ export default function PlanosAssinatura({ planos, onCampo, onMedida, onDescrica
               {escolhendoTecido === pl.id && (
                 <div className="px-5 pb-4" style={{ background: "#FCFAF5" }}>
                   <div style={{ fontSize: 12, color: INK_SOFT, marginBottom: 8 }}>
-                    Qual pedido lançado vira o pedido deste mês pra {pl.cliente}?
+                    Quais pedidos lançados viram o pedido deste mês pra {pl.cliente}? Marque um ou mais (ex: 2 camisas
+                    pro cliente nesse mês viram um pedido só, com as duas).
                   </div>
                   <div className="flex flex-col gap-2">
                     {tecidosPendentes(pl).map((t) => (
-                      <button
+                      <label
                         key={t._i}
-                        onClick={() => emitir(pl, t._i)}
-                        disabled={emitindo === pl.id}
-                        className="flex items-center justify-between gap-2 text-left"
-                        style={{ background: "#FFF", border: `1px solid ${LINE}`, borderRadius: 6, padding: "8px 12px" }}
+                        className="flex items-center gap-2 text-left"
+                        style={{
+                          background: selecionados.has(t._i) ? BRASS_SOFT : "#FFF",
+                          border: `1px solid ${selecionados.has(t._i) ? BRASS : LINE}`,
+                          borderRadius: 6,
+                          padding: "8px 12px",
+                          cursor: "pointer",
+                        }}
                       >
-                        <span style={{ fontSize: 13 }}>
-                          <strong>{t.codigo || "sem código"}</strong>
-                          {t.fornecedor ? ` · ${t.fornecedor}` : ""}
-                          {t.numero ? ` · ${t.numero}` : ""}
+                        <input
+                          type="checkbox"
+                          checked={selecionados.has(t._i)}
+                          onChange={() => toggleSelecionado(t._i)}
+                          style={{ width: 15, height: 15, accentColor: BRASS }}
+                        />
+                        <span className="flex items-center justify-between flex-1" style={{ fontSize: 13 }}>
+                          <span>
+                            <strong>{t.codigo || "sem código"}</strong>
+                            {t.fornecedor ? ` · ${t.fornecedor}` : ""}
+                            {t.numero ? ` · ${t.numero}` : ""}
+                          </span>
+                          <span className="fx-mono" style={{ fontSize: 12, color: TEXT_MUTED }}>
+                            {t.qtd || 1} un.
+                          </span>
                         </span>
-                        <span className="fx-mono" style={{ fontSize: 12, color: TEXT_MUTED }}>
-                          {t.qtd || 1} un.
-                        </span>
-                      </button>
+                      </label>
                     ))}
                   </div>
-                  <button onClick={() => setEscolhendoTecido(null)} style={{ fontSize: 12, color: TEXT_MUTED, marginTop: 8 }}>
-                    cancelar
-                  </button>
+                  <div className="flex items-center gap-3 mt-3">
+                    <button
+                      onClick={() => emitir(pl, [...selecionados])}
+                      disabled={emitindo === pl.id || selecionados.size === 0}
+                      style={{
+                        background: selecionados.size === 0 ? "#EDEAE0" : BRASS,
+                        color: selecionados.size === 0 ? TEXT_MUTED : "#FFF",
+                        padding: "8px 14px",
+                        borderRadius: 6,
+                        fontSize: 12,
+                        fontWeight: 600,
+                      }}
+                    >
+                      Emitir {selecionados.size > 0 ? `${selecionados.size} selecionado(s)` : ""}
+                    </button>
+                    <button onClick={() => setEscolhendoTecido(null)} style={{ fontSize: 12, color: TEXT_MUTED }}>
+                      cancelar
+                    </button>
+                  </div>
                 </div>
               )}
 
