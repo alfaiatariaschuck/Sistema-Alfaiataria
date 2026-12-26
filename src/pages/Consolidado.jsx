@@ -117,17 +117,31 @@ export default function Consolidado({ pedidos, pecas, planos, irPara, irParaPeca
   const custoPorHora = custoPorHoraAlfaiataria(pecas, equipe);
   const todas = montarLinhas(pedidos, pecas, planos, custoAviamentosPorPecaBase, custoPorHora);
 
-  const filtrados = todas
-    .filter((l) => {
-      if (!l.dataPedido) return false;
-      if (busca && !l.cliente.toLowerCase().includes(busca.toLowerCase())) return false;
-      if (dataIni && l.dataPedido < dataIni) return false;
-      if (dataFim && l.dataPedido > dataFim) return false;
-      if (linhaFiltro !== "Todas" && l.linha !== linhaFiltro) return false;
-      if (forma !== "Todas" && l.formaPagamento !== forma) return false;
-      return true;
-    })
+  // Mesmo filtro de período/linha/busca, mas SEM o filtro de forma de
+  // pagamento — é a base pra montar o resumo "quanto é de cada forma",
+  // que tem que bater com o Total vendido quando "Todas" está selecionado.
+  const filtradosSemForma = todas.filter((l) => {
+    if (!l.dataPedido) return false;
+    if (busca && !l.cliente.toLowerCase().includes(busca.toLowerCase())) return false;
+    if (dataIni && l.dataPedido < dataIni) return false;
+    if (dataFim && l.dataPedido > dataFim) return false;
+    if (linhaFiltro !== "Todas" && l.linha !== linhaFiltro) return false;
+    return true;
+  });
+
+  const filtrados = filtradosSemForma
+    .filter((l) => forma === "Todas" || l.formaPagamento === forma)
     .sort((a, b) => b.dataPedido.localeCompare(a.dataPedido));
+
+  // Resumo por forma de pagamento — "— não informada —" é o que explica
+  // a diferença quando a soma de Pix + Cartão etc. não bate com o Total
+  // vendido: pedido/peça/plano sem a forma preenchida entra no total mas
+  // não cai em nenhum filtro específico.
+  const resumoPorForma = [...filtradosSemForma.reduce((mapa, l) => {
+    const chave = l.formaPagamento || "— não informada —";
+    mapa.set(chave, (mapa.get(chave) || 0) + l.valor);
+    return mapa;
+  }, new Map())].sort((a, b) => b[1] - a[1]);
 
   const totalPecas = filtrados.reduce((s, l) => s + (l.quantidade || 0), 0);
   const totalVendido = filtrados.reduce((s, l) => s + (l.valor || 0), 0);
@@ -212,6 +226,16 @@ export default function Consolidado({ pedidos, pecas, planos, irPara, irParaPeca
             </select>
           </Field>
         </div>
+        {resumoPorForma.length > 0 && (
+          <div className="mt-4 pt-4 flex flex-wrap gap-x-5 gap-y-1" style={{ borderTop: `1px solid ${LINE}` }}>
+            <span style={{ fontSize: 11, color: TEXT_MUTED, fontWeight: 600 }}>Por forma de pagamento (no período/linha/busca acima, sem o filtro de forma):</span>
+            {resumoPorForma.map(([chave, valor]) => (
+              <span key={chave} className="fx-mono" style={{ fontSize: 12 }}>
+                {chave}: <strong style={{ color: chave === "— não informada —" ? "#9C4A1E" : undefined }}>{brl(valor)}</strong>
+              </span>
+            ))}
+          </div>
+        )}
       </Card>
 
       <div className="grid gap-4 mb-6" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
