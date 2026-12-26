@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ChevronLeft, ChevronRight, Info, Layers, Scale, Scissors, Shirt, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { Card, PageTitle, StatCard } from "../components/ui";
 import { BRASS, INK, LINE, TIPOS_SAIDA_SEM_VENDA, TEXT_MUTED, inputStyle } from "../lib/constants";
-import { brl, custoAviamentoComposicao, custoTecidoDe, hojeISO, metragemParaNumero, statusPedidoSemVenda } from "../lib/helpers";
+import { brl, custoAviamentoComposicao, custoTecidoDe, hojeISO, metragemParaNumero, receitaPlanosDoMes, statusPedidoSemVenda } from "../lib/helpers";
 import { custoEquipeMensal } from "../lib/custoEquipe";
 import { custoCompartilhadoRateado } from "../lib/custoFixoMensal";
 import { useConfigCustosFixos } from "../hooks/useConfigCustosFixos";
@@ -131,7 +131,7 @@ function LinhaDRE({ titulo, Icone, receita, maoDeObra, tecido, aviamentos, estru
 // fechar); pra meses passados, usa os pedidos/peças reais daquele mês mas
 // o custo fixo de hoje (equipe, aluguel etc — não existe histórico
 // configurado desses valores mês a mês).
-export default function DRE({ pedidos, pecas, despesas = [], equipe = [], custoAviamentosPorPecaBase = {} }) {
+export default function DRE({ pedidos, pecas, planos = [], despesas = [], equipe = [], custoAviamentosPorPecaBase = {} }) {
   const mesRealAtual = hojeISO().slice(0, 7);
   const [mesSelecionado, setMesSelecionado] = useState(mesRealAtual);
   const ehMesAtual = mesSelecionado === mesRealAtual;
@@ -188,7 +188,11 @@ export default function DRE({ pedidos, pecas, despesas = [], equipe = [], custoA
     const pedidosMes = (pedidos || []).filter((p) => (p.dataPedido || "").slice(0, 7) === mesSelecionado);
     const pecasMes = (pecas || []).filter((p) => (p.dataPedido || "").slice(0, 7) === mesSelecionado);
 
-    const receitaCamisaria = pedidosMes.filter((p) => !statusPedidoSemVenda(p.status)).reduce((s, p) => s + (parseFloat(p.aReceber?.valor) || 0), 0);
+    // Venda de Plano de Assinatura conta no faturamento do mês da VENDA
+    // (dataVenda), valor cheio — decisão do Tales (26/12/2026). Não entra
+    // em quantidadeVendidaCamisaria (não é "camisa vendida" até emitida).
+    const receitaPlanos = receitaPlanosDoMes(planos, mesSelecionado);
+    const receitaCamisaria = pedidosMes.filter((p) => !statusPedidoSemVenda(p.status)).reduce((s, p) => s + (parseFloat(p.aReceber?.valor) || 0), 0) + receitaPlanos;
     const receitaAlfaiataria = pecasMes.filter((p) => !TIPOS_SAIDA_SEM_VENDA.includes(p.tipoSaida)).reduce((s, p) => s + (parseFloat(p.valorVenda) || 0), 0);
 
     const maoDeObraCamisaria = pedidosMes.reduce((s, p) => s + (parseFloat(p.pagoFabiana?.valor) || 0), 0);
@@ -221,6 +225,7 @@ export default function DRE({ pedidos, pecas, despesas = [], equipe = [], custoA
     return {
       pedidosSemValorTecido,
       pecasSemValorTecido,
+      receitaPlanos,
       camisaria: {
         receita: receitaCamisaria,
         maoDeObra: maoDeObraCamisaria,
@@ -241,7 +246,7 @@ export default function DRE({ pedidos, pecas, despesas = [], equipe = [], custoA
       },
     };
     // eslint-disable-next-line
-  }, [carregandoConfig, pedidos, pecas, equipe, custoAviamentosPorPecaBase, mesSelecionado, aluguelLoja, luzLoja, aluguelAtelie, luzAtelie, prolabore, custosFixosPJ, planoSaudePJ, aliquotaImposto]);
+  }, [carregandoConfig, pedidos, pecas, planos, equipe, custoAviamentosPorPecaBase, mesSelecionado, aluguelLoja, luzLoja, aluguelAtelie, luzAtelie, prolabore, custosFixosPJ, planoSaudePJ, aliquotaImposto]);
 
   const geral = useMemo(() => {
     if (!dados) return null;
@@ -320,6 +325,13 @@ export default function DRE({ pedidos, pecas, despesas = [], equipe = [], custoA
           <StatCard label="Custo total do mês" value={brl(custoTotalGeral)} icon={TrendingDown} />
           <StatCard label="Resultado do mês" value={brl(resultadoGeral)} icon={Wallet} accent={sePagandoGeral ? VERDE : VERMELHO} />
           <StatCard label="Margem do mês" value={`${margemGeral.toFixed(1)}%`} icon={sePagandoGeral ? TrendingUp : TrendingDown} accent={sePagandoGeral ? VERDE : VERMELHO} />
+        </div>
+      )}
+
+      {dados && dados.receitaPlanos > 0 && (
+        <div className="mb-6 p-3" style={{ background: "#F6E3D9", borderRadius: 8, fontSize: 12, color: VERMELHO }}>
+          Dentro do faturamento da Camisaria, <strong>{brl(dados.receitaPlanos)}</strong> é de Plano de Assinatura
+          vendido em {nomeDoMes(mesSelecionado)} (valor cheio, mês da venda) — não conta como camisa vendida.
         </div>
       )}
 

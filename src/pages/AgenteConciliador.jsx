@@ -180,9 +180,11 @@ export default function AgenteConciliador({
   pedidos,
   pecas,
   pedidosSapatos,
+  planos,
   onMarcarDespesaPaga,
   onAtualizarSubcampoPedido,
   onAtualizarCampoPeca,
+  onAtualizarCampoPlano,
 }) {
   const [textoSaidas, setTextoSaidas] = useState("");
   const [textoEntradas, setTextoEntradas] = useState("");
@@ -205,6 +207,7 @@ export default function AgenteConciliador({
   async function marcarRecebido(match) {
     if (match.tipo === "Camisaria") await onAtualizarSubcampoPedido(match.id, "aReceber", "statusPagamento", "Recebido");
     else if (match.tipo === "Alfaiataria") await onAtualizarCampoPeca(match.id, "statusPagamentoVenda", "Recebido");
+    else if (match.tipo === "Plano de Assinatura") await onAtualizarCampoPlano(match.id, "statusPagamentoVenda", "Recebido");
     marcarProcessado(`entrada-${match.tipo}-${match.id}`);
   }
 
@@ -254,8 +257,20 @@ export default function AgenteConciliador({
         dataRef: p.previsaoEntrega || p.dataPedido,
         status: p.status,
       }));
-    return [...doCamisa, ...daPeca, ...doSapato];
-  }, [pedidos, pecas, pedidosSapatos]);
+    // Venda de Plano de Assinatura também cai de verdade na conta — sem
+    // entrar aqui, o depósito dela ficaria "sem match" na conciliação.
+    const doPlano = (planos || [])
+      .filter((pl) => parseFloat(pl.valorReceber) > 0)
+      .map((pl) => ({
+        id: pl.id,
+        tipo: "Plano de Assinatura",
+        nome: pl.cliente,
+        valor: parseFloat(pl.valorReceber) || 0,
+        dataRef: pl.dataCobranca || pl.dataVenda,
+        status: pl.statusPagamentoVenda,
+      }));
+    return [...doCamisa, ...daPeca, ...doSapato, ...doPlano];
+  }, [pedidos, pecas, pedidosSapatos, planos]);
 
   // Mesma fórmula do "Faturamento do mês" do DRE — sem sapatos, do jeito
   // que já é lá (não deixar esse número aqui divergir do que aparece nas
@@ -278,13 +293,17 @@ export default function AgenteConciliador({
     const mesAtual = hojeISO().slice(0, 7);
     const pedidosMes = (pedidos || []).filter((p) => !statusPedidoSemVenda(p.status) && (p.dataPedido || "").slice(0, 7) === mesAtual);
     const pecasMes = (pecas || []).filter((p) => !TIPOS_SAIDA_SEM_VENDA.includes(p.tipoSaida) && (p.dataPedido || "").slice(0, 7) === mesAtual);
+    const planosMes = (planos || []).filter((pl) => (pl.dataVenda || "").slice(0, 7) === mesAtual);
     const faturamento =
-      pedidosMes.reduce((s, p) => s + (parseFloat(p.aReceber?.valor) || 0), 0) + pecasMes.reduce((s, p) => s + (parseFloat(p.valorVenda) || 0), 0);
+      pedidosMes.reduce((s, p) => s + (parseFloat(p.aReceber?.valor) || 0), 0) +
+      pecasMes.reduce((s, p) => s + (parseFloat(p.valorVenda) || 0), 0) +
+      planosMes.reduce((s, pl) => s + (parseFloat(pl.valorReceber) || 0), 0);
     const recebido =
       pedidosMes.reduce((s, p) => s + recebidoEfetivo(p, parseFloat(p.aReceber?.valor) || 0, p.aReceber?.statusPagamento), 0) +
-      pecasMes.reduce((s, p) => s + recebidoEfetivo(p, parseFloat(p.valorVenda) || 0, p.statusPagamentoVenda), 0);
+      pecasMes.reduce((s, p) => s + recebidoEfetivo(p, parseFloat(p.valorVenda) || 0, p.statusPagamentoVenda), 0) +
+      planosMes.reduce((s, pl) => s + recebidoEfetivo(pl, parseFloat(pl.valorReceber) || 0, pl.statusPagamentoVenda), 0);
     return { faturamento, recebido, pendente: Math.max(0, faturamento - recebido) };
-  }, [pedidos, pecas]);
+  }, [pedidos, pecas, planos]);
 
   function conciliar() {
     const saidas = parseLinhas(textoSaidas);

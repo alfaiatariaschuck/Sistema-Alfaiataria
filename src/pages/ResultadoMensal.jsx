@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import { AlertTriangle, Info, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { BarraDuasSeries, Card, PageTitle, StatCard } from "../components/ui";
 import { BRASS, COR_REAL, COR_REFERENCIA, TIPOS_SAIDA_SEM_VENDA, TEXT_MUTED } from "../lib/constants";
-import { brl, custoAviamentoComposicao, custoTecidoDe, hojeISO, statusPedidoSemVenda } from "../lib/helpers";
+import { brl, custoAviamentoComposicao, custoTecidoDe, hojeISO, receitaPlanosDoMes, statusPedidoSemVenda } from "../lib/helpers";
 import { useConfigCustosFixos } from "../hooks/useConfigCustosFixos";
 
 const MESES_HISTORICO = 6;
@@ -26,7 +26,7 @@ function brlCompacto(v) {
 // por despesas soltas do Contas a Pagar, que viraram um simulador de
 // caixa à parte, sem curadoria (pode ter retirada pessoal, compra de
 // equipamento, salário já contado na Equipe etc).
-export default function ResultadoMensal({ pedidos, pecas, despesas, equipe, custoAviamentosPorPecaBase = {} }) {
+export default function ResultadoMensal({ pedidos, pecas, planos = [], despesas, equipe, custoAviamentosPorPecaBase = {} }) {
   const {
     aluguelAtelie: aluguel,
     luzAtelie: luz,
@@ -64,7 +64,11 @@ export default function ResultadoMensal({ pedidos, pecas, despesas, equipe, cust
     [pecas, mesAtualStr]
   );
 
-  const receitaCamisaria = useMemo(() => pedidosDoMes.reduce((s, p) => s + (parseFloat(p.aReceber?.valor) || 0), 0), [pedidosDoMes]);
+  // Venda de Plano de Assinatura conta no faturamento do mês da VENDA
+  // (dataVenda), valor cheio — decisão do Tales (26/12/2026). Não soma em
+  // quantidadeVendidaCamisaria (não é "camisa vendida" até ser emitida).
+  const receitaPlanos = useMemo(() => receitaPlanosDoMes(planos, mesAtualStr), [planos, mesAtualStr]);
+  const receitaCamisaria = useMemo(() => pedidosDoMes.reduce((s, p) => s + (parseFloat(p.aReceber?.valor) || 0), 0) + receitaPlanos, [pedidosDoMes, receitaPlanos]);
   const receitaAlfaiataria = useMemo(() => pecasDoMes.reduce((s, p) => s + (parseFloat(p.valorVenda) || 0), 0), [pecasDoMes]);
   const faturamento = receitaCamisaria + receitaAlfaiataria;
 
@@ -122,10 +126,11 @@ export default function ResultadoMensal({ pedidos, pecas, despesas, equipe, cust
           .reduce((s, p) => s + (parseFloat(p.aReceber?.valor) || 0), 0) +
         (pecas || [])
           .filter((p) => !TIPOS_SAIDA_SEM_VENDA.includes(p.tipoSaida) && p.dataPedido && p.dataPedido.slice(0, 7) === chaveMes)
-          .reduce((s, p) => s + (parseFloat(p.valorVenda) || 0), 0);
+          .reduce((s, p) => s + (parseFloat(p.valorVenda) || 0), 0) +
+        receitaPlanosDoMes(planos, chaveMes);
       return { chave: label, a: Math.round(custoTotal), b: Math.round(receita) };
     });
-  }, [pedidos, pecas, anoAtual, mesAtual, custoTotal]);
+  }, [pedidos, pecas, planos, anoAtual, mesAtual, custoTotal]);
 
   const mesesQueSePagaram = historicoMensal.filter((m) => m.b >= m.a).length;
 
@@ -149,6 +154,13 @@ export default function ResultadoMensal({ pedidos, pecas, despesas, equipe, cust
           accent={sePagando ? "#2C6E31" : "#9C4A1E"}
         />
       </div>
+
+      {receitaPlanos > 0 && (
+        <div className="mb-6 p-3" style={{ background: "#F6E3D9", borderRadius: 8, fontSize: 12, color: "#9C4A1E" }}>
+          Inclui <strong>{brl(receitaPlanos)}</strong> de Plano de Assinatura vendido esse mês (valor cheio, mês da
+          venda) — não conta como camisa vendida, só o valor em R$.
+        </div>
+      )}
 
       <div
         className="flex items-start gap-2 mb-6 p-3"

@@ -1243,11 +1243,13 @@ export default function Shell() {
                 <Contabilidade
                   pedidos={pedidos}
                   pecas={pecas}
+                  planos={planos}
                   pedidosSapatos={pedidosSapatos}
                   despesas={despesas}
                   onAtualizarDespesa={atualizarDespesa}
                   irParaPedido={irPara}
                   irParaPeca={irParaPeca}
+                  irParaPlano={irParaPlano}
                 />
               )}
               {tab === "compras" && (
@@ -1365,9 +1367,11 @@ export default function Shell() {
                   pedidos={pedidos}
                   pecas={pecas}
                   pedidosSapatos={pedidosSapatos}
+                  planos={planos}
                   onMarcarDespesaPaga={atualizarValorPagoDespesa}
                   onAtualizarSubcampoPedido={atualizarSubcampo}
                   onAtualizarCampoPeca={atualizarCampoPeca}
+                  onAtualizarCampoPlano={atualizarCampoPlano}
                 />
               )}
               {tab === "agentes-ia" && (
@@ -1435,7 +1439,7 @@ export default function Shell() {
                 />
               )}
               {tab === "custos-camisaria" && !loading && (
-                <CustosCamisaria pedidos={pedidos} receitaMesOutraLinha={receitaMesAlfaiataria} custoAviamentosPorPecaBase={custoPorPecaBase} />
+                <CustosCamisaria pedidos={pedidos} planos={planos} receitaMesOutraLinha={receitaMesAlfaiataria} custoAviamentosPorPecaBase={custoPorPecaBase} />
               )}
               {tab === "fornecedores" && (
                 <Fornecedores
@@ -1485,6 +1489,7 @@ export default function Shell() {
                 <PedidosVendidos
                   pedidos={pedidos}
                   pecas={pecas}
+                  planos={planos}
                   custoAviamentosPorPecaBase={custoPorPecaBase}
                   equipe={equipe}
                   irPara={irPara}
@@ -1492,16 +1497,16 @@ export default function Shell() {
                 />
               )}
               {tab === "comparativo-mensal" && !loadingPecas && !loading && (
-                <ComparativoMensal pedidos={pedidos} pecas={pecas} custoAviamentosPorPecaBase={custoPorPecaBase} equipe={equipe} />
+                <ComparativoMensal pedidos={pedidos} pecas={pecas} planos={planos} custoAviamentosPorPecaBase={custoPorPecaBase} equipe={equipe} />
               )}
               {tab === "dre" && !loadingPecas && !loading && (
-                <DRE pedidos={pedidos} pecas={pecas} despesas={despesas} equipe={equipe} custoAviamentosPorPecaBase={custoPorPecaBase} />
+                <DRE pedidos={pedidos} pecas={pecas} planos={planos} despesas={despesas} equipe={equipe} custoAviamentosPorPecaBase={custoPorPecaBase} />
               )}
               {tab === "resultado-mensal" && !loadingPecas && !loading && (
-                <ResultadoMensal pedidos={pedidos} pecas={pecas} despesas={despesas} equipe={equipe} custoAviamentosPorPecaBase={custoPorPecaBase} />
+                <ResultadoMensal pedidos={pedidos} pecas={pecas} planos={planos} despesas={despesas} equipe={equipe} custoAviamentosPorPecaBase={custoPorPecaBase} />
               )}
               {tab === "metas" && !loadingPecas && (
-                <Metas pedidos={pedidos} pecas={pecas} despesas={despesas} equipe={equipe} custoAviamentosPorPecaBase={custoPorPecaBase} />
+                <Metas pedidos={pedidos} pecas={pecas} planos={planos} despesas={despesas} equipe={equipe} custoAviamentosPorPecaBase={custoPorPecaBase} />
               )}
               {tab === "vendedor" && !loading && (
                 <VendedorGestao

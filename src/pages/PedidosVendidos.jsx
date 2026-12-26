@@ -7,7 +7,7 @@ import { itensDoMes, labelDoMes, metricasDoMes } from "../lib/vendasMensais";
 import { useConfigPrecoCamisa } from "../hooks/useConfigPrecoCamisa";
 
 const MESES_HISTORICO = 24;
-const LINHAS = ["Todos", "Camisaria", "Alfaiataria"];
+const LINHAS = ["Todos", "Camisaria", "Alfaiataria", "Plano de Assinatura"];
 
 function BlocoLinha({ titulo, icon: Icon, faturamento, custo, margem, margemPercentual }) {
   return (
@@ -37,7 +37,7 @@ function BlocoLinha({ titulo, icon: Icon, faturamento, custo, margem, margemPerc
 // aviamento + mão de obra já lançados no pedido) e a margem — separado
 // por linha (Camisaria x Alfaiataria) pra comparar o desempenho de
 // cada uma. Complementa o Comparativo Mensal (que só compara totais).
-export default function PedidosVendidos({ pedidos, pecas, custoAviamentosPorPecaBase = {}, equipe = [], irPara, irParaPeca }) {
+export default function PedidosVendidos({ pedidos, pecas, planos = [], custoAviamentosPorPecaBase = {}, equipe = [], irPara, irParaPeca }) {
   const { maoDeObraPadrao } = useConfigPrecoCamisa();
   const hoje = new Date(hojeISO() + "T00:00:00");
 
@@ -55,12 +55,12 @@ export default function PedidosVendidos({ pedidos, pecas, custoAviamentosPorPeca
   const [linhaFiltro, setLinhaFiltro] = useState("Todos");
 
   const resumo = useMemo(
-    () => metricasDoMes(pedidos, pecas, chaveMes, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe),
-    [pedidos, pecas, chaveMes, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe]
+    () => metricasDoMes(pedidos, pecas, chaveMes, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe, planos),
+    [pedidos, pecas, chaveMes, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe, planos]
   );
   const itens = useMemo(
-    () => itensDoMes(pedidos, pecas, chaveMes, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe),
-    [pedidos, pecas, chaveMes, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe]
+    () => itensDoMes(pedidos, pecas, chaveMes, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe, planos),
+    [pedidos, pecas, chaveMes, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe, planos]
   );
   const itensFiltrados = linhaFiltro === "Todos" ? itens : itens.filter((i) => i.linha === linhaFiltro);
 
@@ -104,6 +104,16 @@ export default function PedidosVendidos({ pedidos, pecas, custoAviamentosPorPeca
         margem={resumo.margemAlfaiataria}
         margemPercentual={resumo.margemPercentualAlfaiataria}
       />
+      {resumo.faturamentoPlanos > 0 && (
+        <BlocoLinha
+          titulo="Plano de Assinatura (vendido no mês)"
+          icon={ShoppingBag}
+          faturamento={resumo.faturamentoPlanos}
+          custo={0}
+          margem={resumo.faturamentoPlanos}
+          margemPercentual={100}
+        />
+      )}
 
       <Card style={{ padding: 20 }}>
         <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
@@ -137,7 +147,7 @@ export default function PedidosVendidos({ pedidos, pecas, custoAviamentosPorPeca
           <div>
             {itensFiltrados.map((item, i) => {
               const margemPercentual = item.valor > 0 ? (item.margem / item.valor) * 100 : null;
-              const clicavel = !!(item.linha === "Camisaria" ? irPara : irParaPeca);
+              const clicavel = item.linha === "Camisaria" ? !!irPara : item.linha === "Alfaiataria" ? !!irParaPeca : false;
               return (
                 <div
                   key={item.id}
@@ -151,7 +161,16 @@ export default function PedidosVendidos({ pedidos, pecas, custoAviamentosPorPeca
                   <div>
                     <div className="flex items-center gap-1.5">
                       <span style={{ fontWeight: 600, fontSize: 14 }}>{item.cliente || "Sem nome"}</span>
-                      <Pill text={item.linha} style={item.linha === "Camisaria" ? { bg: "#DCE4EE", fg: "#2E4A6B" } : { bg: "#EADCEE", fg: "#5B2E6B" }} />
+                      <Pill
+                        text={item.linha}
+                        style={
+                          item.linha === "Camisaria"
+                            ? { bg: "#DCE4EE", fg: "#2E4A6B" }
+                            : item.linha === "Alfaiataria"
+                              ? { bg: "#EADCEE", fg: "#5B2E6B" }
+                              : { bg: "#F6E3D9", fg: "#9C4A1E" }
+                        }
+                      />
                     </div>
                     <div style={{ fontSize: 12, color: TEXT_MUTED }}>
                       {item.tipo} · {fmtData(item.dataPedido)} · {item.quantidade} un · custo {brl(item.custo)}

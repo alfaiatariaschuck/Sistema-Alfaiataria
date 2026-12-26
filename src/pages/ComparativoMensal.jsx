@@ -30,7 +30,7 @@ function Variacao({ valor }) {
 // cada pedido (mesma lógica do Consolidado), não é estimativa à parte.
 // Pra ver pedido a pedido com a margem de cada venda, vai em "Pedidos
 // Vendidos" — aqui é só o total comparado mês a mês.
-export default function ComparativoMensal({ pedidos, pecas, custoAviamentosPorPecaBase = {}, equipe = [] }) {
+export default function ComparativoMensal({ pedidos, pecas, planos = [], custoAviamentosPorPecaBase = {}, equipe = [] }) {
   const { maoDeObraPadrao } = useConfigPrecoCamisa();
   const hoje = new Date(hojeISO() + "T00:00:00");
 
@@ -40,21 +40,22 @@ export default function ComparativoMensal({ pedidos, pecas, custoAviamentosPorPe
       const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
       chaves.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
     }
-    return chaves.map((chaveMes) => metricasDoMes(pedidos, pecas, chaveMes, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe));
+    return chaves.map((chaveMes) => metricasDoMes(pedidos, pecas, chaveMes, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe, planos));
     // eslint-disable-next-line
-  }, [pedidos, pecas, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe]);
+  }, [pedidos, pecas, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe, planos]);
 
   const [mesA, setMesA] = useState(meses[0]?.chaveMes || "");
   const [mesB, setMesB] = useState(meses[1]?.chaveMes || "");
 
-  const dadosA = meses.find((m) => m.chaveMes === mesA) || metricasDoMes(pedidos, pecas, mesA, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe);
-  const dadosB = meses.find((m) => m.chaveMes === mesB) || metricasDoMes(pedidos, pecas, mesB, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe);
+  const dadosA = meses.find((m) => m.chaveMes === mesA) || metricasDoMes(pedidos, pecas, mesA, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe, planos);
+  const dadosB = meses.find((m) => m.chaveMes === mesB) || metricasDoMes(pedidos, pecas, mesB, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe, planos);
 
   const linhasComparativo = [
     { label: "Faturamento total", campo: "faturamentoTotal", formato: brl },
     { label: "Custo total", campo: "custoTotal", formato: brl },
     { label: "Margem", campo: "margemTotal", formato: brl },
     { label: "Faturamento camisaria", campo: "faturamentoCamisaria", formato: brl },
+    { label: "— do qual, Plano de Assinatura", campo: "faturamentoPlanos", formato: brl },
     { label: "Camisas vendidas", campo: "qtdCamisas", formato: (v) => v },
     { label: "Ticket médio — camisaria", campo: "ticketCamisaria", formato: brl },
     { label: "Faturamento alfaiataria", campo: "faturamentoAlfaiataria", formato: brl },

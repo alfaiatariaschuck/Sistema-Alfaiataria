@@ -3,7 +3,7 @@ import { AlertTriangle, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { BarraDuasSeries, Card, PageTitle, StatCard } from "../components/ui";
 import { CalculadoraMarkup } from "../components/CalculadoraMarkup";
 import { BRASS, COR_REAL, COR_REFERENCIA, TEXT_MUTED } from "../lib/constants";
-import { brl, custoTecidoDe, hojeISO, metragemParaNumero, statusPedidoSemVenda } from "../lib/helpers";
+import { brl, custoTecidoDe, hojeISO, metragemParaNumero, receitaPlanosDoMes, statusPedidoSemVenda } from "../lib/helpers";
 import { useConfigCustosFixos } from "../hooks/useConfigCustosFixos";
 
 const MESES_HISTORICO = 6;
@@ -18,7 +18,7 @@ function brlCompacto(v) {
 // Fabiana é por pedido (não tem salário fixo aqui), aluguel/luz são os
 // da loja, e os custos compartilhados da empresa (pró-labore, PJ, plano
 // de saúde) são rateados por receita com a linha de alfaiataria.
-export default function CustosCamisaria({ pedidos, receitaMesOutraLinha = 0, custoAviamentosPorPecaBase = {} }) {
+export default function CustosCamisaria({ pedidos, planos = [], receitaMesOutraLinha = 0, custoAviamentosPorPecaBase = {} }) {
   const { aluguelLoja, luzLoja, prolabore, custosFixosPJ, planoSaudePJ, aliquotaImposto, loading: carregandoConfig } = useConfigCustosFixos();
 
   const hoje = new Date(hojeISO() + "T00:00:00");
@@ -81,9 +81,15 @@ export default function CustosCamisaria({ pedidos, receitaMesOutraLinha = 0, cus
   // Ateliê: metragem × valor/metro cadastrado em Compras.
   const custoProducaoTecido = useMemo(() => pedidosDoMes.reduce((soma, p) => soma + custoTecidoDe(p.tecidos), 0), [pedidosDoMes]);
 
+  // Venda de Plano de Assinatura conta no mês da venda (dataVenda), valor
+  // cheio — decisão do Tales (26/12/2026) — esse dinheiro já ajuda a
+  // cobrir o custo do mês mesmo a camisa ainda não tendo sido emitida.
+  // Não entra em quantidadeVendidaMes (custo de aviamento/produção segue
+  // só pelas camisas de fato emitidas).
+  const receitaPlanosMes = useMemo(() => receitaPlanosDoMes(planos, mesAtualStr), [planos, mesAtualStr]);
   const receitaMes = useMemo(
-    () => pedidosVendidosDoMes.reduce((s, p) => s + (parseFloat(p.aReceber?.valor) || 0), 0),
-    [pedidosVendidosDoMes]
+    () => pedidosVendidosDoMes.reduce((s, p) => s + (parseFloat(p.aReceber?.valor) || 0), 0) + receitaPlanosMes,
+    [pedidosVendidosDoMes, receitaPlanosMes]
   );
   const quantidadeVendidaMes = useMemo(
     () => pedidosVendidosDoMes.reduce((s, p) => s + (parseInt(p.quantidade, 10) || 0), 0),
@@ -134,12 +140,13 @@ export default function CustosCamisaria({ pedidos, receitaMesOutraLinha = 0, cus
       meses.push({ chaveMes, label });
     }
     return meses.map(({ chaveMes, label }) => {
-      const receita = (pedidos || [])
-        .filter((p) => !statusPedidoSemVenda(p.status) && p.dataPedido && p.dataPedido.slice(0, 7) === chaveMes)
-        .reduce((s, p) => s + (parseFloat(p.aReceber?.valor) || 0), 0);
+      const receita =
+        (pedidos || [])
+          .filter((p) => !statusPedidoSemVenda(p.status) && p.dataPedido && p.dataPedido.slice(0, 7) === chaveMes)
+          .reduce((s, p) => s + (parseFloat(p.aReceber?.valor) || 0), 0) + receitaPlanosDoMes(planos, chaveMes);
       return { chave: label, a: Math.round(custoTotal), b: Math.round(receita) };
     });
-  }, [pedidos, anoAtual, mesAtual, custoTotal]);
+  }, [pedidos, planos, anoAtual, mesAtual, custoTotal]);
 
   const mesesQueSePagaram = historicoMensal.filter((m) => m.b >= m.a).length;
 
@@ -158,6 +165,13 @@ export default function CustosCamisaria({ pedidos, receitaMesOutraLinha = 0, cus
         />
         <StatCard label="Camisaria cobre seus custos próprios?" value={sePagando ? "Sim" : "Não"} icon={sePagando ? TrendingUp : AlertTriangle} accent={sePagando ? "#2C6E31" : "#9C4A1E"} />
       </div>
+
+      {receitaPlanosMes > 0 && (
+        <div className="mb-6 p-3" style={{ background: "#F6E3D9", borderRadius: 8, fontSize: 12, color: "#9C4A1E" }}>
+          Da receita do mês acima, <strong>{brl(receitaPlanosMes)}</strong> é de Plano de Assinatura vendido esse
+          mês — não conta como camisa vendida (quantidade/aviamento seguem só pelas camisas de fato emitidas).
+        </div>
+      )}
 
       <Card style={{ padding: 20 }} className="mb-6">
         <div className="fx-serif mb-1" style={{ fontSize: 15, fontWeight: 600 }}>

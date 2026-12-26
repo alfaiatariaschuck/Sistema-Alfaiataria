@@ -4,7 +4,7 @@ import { Card, Empty, PageTitle, StatCard } from "../components/ui";
 import MetaPorMes from "../components/MetaPorMes";
 import QuantidadePorMes from "../components/QuantidadePorMes";
 import { BRASS, INK, LINE, TIPOS_SAIDA_SEM_VENDA, TEXT_MUTED, inputStyle } from "../lib/constants";
-import { brl, hojeISO, statusPedidoSemVenda } from "../lib/helpers";
+import { brl, hojeISO, receitaPlanosDoMes, statusPedidoSemVenda } from "../lib/helpers";
 import { useConfigCustosFixos } from "../hooks/useConfigCustosFixos";
 import { custoMaoDeObraFabianaEfetivo, metaComMargem, pagoNoMes, pontoEquilibrioDoMes } from "../lib/custoFixoMensal";
 import { supabase } from "../supabaseClient";
@@ -36,11 +36,14 @@ function nomeDoMes(mesStr) {
 }
 
 // Doação fica de fora — é peça dada, não venda, então não conta pra meta
-// nem pra projeção de faturamento.
-function vendidoNoMes(pedidos, pecas, mes) {
-  const camisaria = pedidos
-    .filter((p) => !statusPedidoSemVenda(p.status) && (p.dataPedido || "").slice(0, 7) === mes)
-    .reduce((s, p) => s + (parseFloat(p.aReceber.valor) || 0), 0);
+// nem pra projeção de faturamento. Venda de Plano de Assinatura conta no
+// mês da venda (dataVenda), valor cheio — decisão do Tales (26/12/2026) —
+// mas não altera a contagem de camisas em nenhum lugar (gradePorTipo).
+function vendidoNoMes(pedidos, pecas, mes, planos) {
+  const camisaria =
+    pedidos
+      .filter((p) => !statusPedidoSemVenda(p.status) && (p.dataPedido || "").slice(0, 7) === mes)
+      .reduce((s, p) => s + (parseFloat(p.aReceber.valor) || 0), 0) + receitaPlanosDoMes(planos, mes);
   const alfaiataria = (pecas || [])
     .filter((p) => !TIPOS_SAIDA_SEM_VENDA.includes(p.tipoSaida) && (p.dataPedido || "").slice(0, 7) === mes)
     .reduce((s, p) => s + (parseFloat(p.valorVenda) || 0), 0);
@@ -48,8 +51,10 @@ function vendidoNoMes(pedidos, pecas, mes) {
 }
 
 // Agrupa o vendido do mês por tipo de peça — camisa é sempre "Camisa"
-// (1 pedido pode ter várias unidades), alfaiataria usa o tipoPeca de cada peça.
-function gradePorTipo(pedidos, pecas, mes) {
+// (1 pedido pode ter várias unidades), alfaiataria usa o tipoPeca de cada
+// peça. "Plano de Assinatura" entra com quantidade 0 (de propósito — não
+// é camisa vendida até ser emitida) e o valor cheio vendido no mês.
+function gradePorTipo(pedidos, pecas, mes, planos) {
   const mapa = new Map();
   pedidos
     .filter((p) => !statusPedidoSemVenda(p.status) && (p.dataPedido || "").slice(0, 7) === mes)
@@ -68,6 +73,8 @@ function gradePorTipo(pedidos, pecas, mes) {
       atual.valor += parseFloat(p.valorVenda) || 0;
       mapa.set(chave, atual);
     });
+  const receitaPlanosMes = receitaPlanosDoMes(planos, mes);
+  if (receitaPlanosMes > 0) mapa.set("Plano de Assinatura", { quantidade: 0, valor: receitaPlanosMes });
   return [...mapa.entries()].sort((a, b) => b[1].valor - a[1].valor);
 }
 
@@ -126,7 +133,7 @@ function BlocoMetaLinha({ titulo, Icone, vendido, meta, calculada, metaCalculada
   );
 }
 
-export default function Metas({ pedidos, pecas, despesas = [], equipe = [], custoAviamentosPorPecaBase = {} }) {
+export default function Metas({ pedidos, pecas, planos = [], despesas = [], equipe = [], custoAviamentosPorPecaBase = {} }) {
   const [metaCamisaria, setMetaCamisaria] = useState(null);
   const [metaAlfaiataria, setMetaAlfaiataria] = useState(null);
   const [margemDesejada, setMargemDesejada] = useState(MARGEM_DESEJADA_PADRAO);
@@ -158,9 +165,9 @@ export default function Metas({ pedidos, pecas, despesas = [], equipe = [], cust
 
   const ehMesAtual = mesSelecionado === mesRealAtual;
   const mesAnterior = mesAnteriorDe(mesSelecionado);
-  const vendidoAtual = vendidoNoMes(pedidos, pecas, mesSelecionado);
-  const vendidoAnterior = vendidoNoMes(pedidos, pecas, mesAnterior);
-  const grade = gradePorTipo(pedidos, pecas, mesSelecionado);
+  const vendidoAtual = vendidoNoMes(pedidos, pecas, mesSelecionado, planos);
+  const vendidoAnterior = vendidoNoMes(pedidos, pecas, mesAnterior, planos);
+  const grade = gradePorTipo(pedidos, pecas, mesSelecionado, planos);
 
   // Quanto saiu de verdade da conta nesse mês (data do pagamento, não
   // vencimento) — pra bater com o extrato bancário. Funciona pra
@@ -204,7 +211,7 @@ export default function Metas({ pedidos, pecas, despesas = [], equipe = [], cust
       pontoEquilibrioAlfaiataria,
     };
     // eslint-disable-next-line
-  }, [ehMesAtual, custosFixos.loading, pedidos, pecas, equipe, custoAviamentosPorPecaBase, margemDesejada, vendidoAtual.camisaria, vendidoAtual.alfaiataria]);
+  }, [ehMesAtual, custosFixos.loading, pedidos, pecas, planos, equipe, custoAviamentosPorPecaBase, margemDesejada, vendidoAtual.camisaria, vendidoAtual.alfaiataria]);
 
   // Referência mais estável: média do Ponto de Equilíbrio dos últimos
   // MESES_HISTORICO_MEDIA meses JÁ FECHADOS (nunca o mês corrente, que
@@ -227,7 +234,7 @@ export default function Metas({ pedidos, pecas, despesas = [], equipe = [], cust
       const pecasMes = (pecas || []).filter((p) => (p.dataPedido || "").slice(0, 7) === chaveMes);
       const mesAnteriorDaquele = mesAnteriorDe(chaveMes);
       const maoDeObraFabiana = custoMaoDeObraFabianaEfetivo(pedidos, chaveMes, mesAnteriorDaquele);
-      const vendidoDaquele = vendidoNoMes(pedidos, pecas, chaveMes);
+      const vendidoDaquele = vendidoNoMes(pedidos, pecas, chaveMes, planos);
       const ponto = pontoEquilibrioDoMes({
         chaveMes,
         pedidosDoMes: pedidosMes,
@@ -250,7 +257,7 @@ export default function Metas({ pedidos, pecas, despesas = [], equipe = [], cust
     const media = (campo) => porMes.reduce((s, m) => s + m[campo], 0) / (porMes.length || 1);
     return { camisaria: media("camisaria"), alfaiataria: media("alfaiataria"), meses: porMes };
     // eslint-disable-next-line
-  }, [custosFixos.loading, mesRealAtual, pedidos, pecas, equipe, custoAviamentosPorPecaBase]);
+  }, [custosFixos.loading, mesRealAtual, pedidos, pecas, planos, equipe, custoAviamentosPorPecaBase]);
 
   const metaCamisariaFinal = metaCamisaria > 0 ? metaCamisaria : metaCalculada.camisaria;
   const metaAlfaiatariaFinal = metaAlfaiataria > 0 ? metaAlfaiataria : metaCalculada.alfaiataria;

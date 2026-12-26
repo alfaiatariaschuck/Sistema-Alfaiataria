@@ -1,4 +1,4 @@
-import { custoAviamentoComposicao, custoTecidoDe, statusPedidoSemVenda } from "./helpers";
+import { custoAviamentoComposicao, custoTecidoDe, receitaPlanosDoMes, statusPedidoSemVenda } from "./helpers";
 import { custoEquipeMensal } from "./custoEquipe";
 import { TIPOS_SAIDA_SEM_VENDA } from "./constants";
 
@@ -42,12 +42,18 @@ export function custoPeca(p, custoAviamentosPorPecaBase, maoDeObraPorPeca) {
 }
 
 // Faturamento/custo/margem agregados de um mês (camisaria + alfaiataria).
-export function metricasDoMes(pedidos, pecas, chaveMes, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe) {
+// `planos` (opcional): venda de Plano de Assinatura entra no faturamento
+// de camisaria pelo valor cheio, no mês da venda (dataVenda) — decisão do
+// Tales (26/12/2026) — mas NUNCA soma em qtdCamisas/ticket médio (sem
+// isso, o ticket médio por camisa ficaria irreal; as camisas entram
+// contadas só quando de fato emitidas, uma de cada vez).
+export function metricasDoMes(pedidos, pecas, chaveMes, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe, planos) {
   const pedidosMes = (pedidos || []).filter((p) => !statusPedidoSemVenda(p.status) && p.dataPedido && p.dataPedido.slice(0, 7) === chaveMes);
-  const faturamentoCamisaria = pedidosMes.reduce((s, p) => s + (parseFloat(p.aReceber?.valor) || 0), 0);
+  const faturamentoPlanos = receitaPlanosDoMes(planos, chaveMes);
+  const faturamentoCamisaria = pedidosMes.reduce((s, p) => s + (parseFloat(p.aReceber?.valor) || 0), 0) + faturamentoPlanos;
   const custoCamisaria = pedidosMes.reduce((s, p) => s + custoCamisa(p, custoAviamentosPorPecaBase, maoDeObraPadrao).custo, 0);
   const qtdCamisas = pedidosMes.reduce((s, p) => s + (parseInt(p.quantidade, 10) || 0), 0);
-  const ticketCamisaria = qtdCamisas > 0 ? faturamentoCamisaria / qtdCamisas : 0;
+  const ticketCamisaria = qtdCamisas > 0 ? (faturamentoCamisaria - faturamentoPlanos) / qtdCamisas : 0;
 
   const pecasMes = (pecas || []).filter((p) => !TIPOS_SAIDA_SEM_VENDA.includes(p.tipoSaida) && p.dataPedido && p.dataPedido.slice(0, 7) === chaveMes);
   const qtdPecas = pecasMes.length;
@@ -65,6 +71,7 @@ export function metricasDoMes(pedidos, pecas, chaveMes, custoAviamentosPorPecaBa
   return {
     chaveMes,
     faturamentoCamisaria,
+    faturamentoPlanos,
     custoCamisaria,
     margemCamisaria,
     margemPercentualCamisaria: faturamentoCamisaria > 0 ? (margemCamisaria / faturamentoCamisaria) * 100 : null,
@@ -90,7 +97,12 @@ export function metricasDoMes(pedidos, pecas, chaveMes, custoAviamentosPorPecaBa
 // ainda não foi preenchida (usa a padrão); na peça de alfaiataria,
 // sempre — a mão de obra ali é o rateio da equipe do mês, não um valor
 // exato por peça.
-export function itensDoMes(pedidos, pecas, chaveMes, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe) {
+// `planos` (opcional): cada venda de Plano de Assinatura vendida no mês
+// (dataVenda) vira seu próprio item, linha "Plano de Assinatura" — valor
+// cheio, custo 0 (o custo de produção só aparece no mês em que as
+// camisas forem de fato emitidas, uma a uma), quantidade 0 (não conta
+// como camisa vendida — decisão do Tales, 26/12/2026).
+export function itensDoMes(pedidos, pecas, chaveMes, custoAviamentosPorPecaBase, maoDeObraPadrao, equipe, planos) {
   const camisas = (pedidos || [])
     .filter((p) => !statusPedidoSemVenda(p.status) && p.dataPedido && p.dataPedido.slice(0, 7) === chaveMes)
     .map((p) => {
@@ -135,7 +147,25 @@ export function itensDoMes(pedidos, pecas, chaveMes, custoAviamentosPorPecaBase,
     };
   });
 
-  return [...camisas, ...pecasDoMes].sort((a, b) => b.dataPedido.localeCompare(a.dataPedido));
+  const planosDoMes = (planos || [])
+    .filter((pl) => pl.dataVenda && pl.dataVenda.slice(0, 7) === chaveMes && (parseFloat(pl.valorReceber) || 0) > 0)
+    .map((pl) => ({
+      id: "plano-" + pl.id,
+      linha: "Plano de Assinatura",
+      tipo: "Plano de Assinatura",
+      cliente: pl.cliente,
+      dataPedido: pl.dataVenda,
+      quantidade: 0,
+      valor: parseFloat(pl.valorReceber) || 0,
+      custo: 0,
+      custoEstimado: false,
+      margem: parseFloat(pl.valorReceber) || 0,
+      statusPagamento: pl.statusPagamentoVenda || "Pendente",
+      status: "Vendido",
+      origemId: pl.id,
+    }));
+
+  return [...camisas, ...pecasDoMes, ...planosDoMes].sort((a, b) => b.dataPedido.localeCompare(a.dataPedido));
 }
 
 export function labelDoMes(chaveMes) {

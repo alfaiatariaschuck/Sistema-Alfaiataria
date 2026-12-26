@@ -37,7 +37,7 @@ function normalizarBusca(s) {
     .toLowerCase();
 }
 
-export default function Contabilidade({ pedidos, pecas, pedidosSapatos, despesas, onAtualizarDespesa, irParaPedido, irParaPeca }) {
+export default function Contabilidade({ pedidos, pecas, planos = [], pedidosSapatos, despesas, onAtualizarDespesa, irParaPedido, irParaPeca, irParaPlano }) {
   const mesRealAtual = hojeISO().slice(0, 7);
   const [mesSelecionado, setMesSelecionado] = useState(mesRealAtual);
   const ehMesAtual = mesSelecionado === mesRealAtual;
@@ -77,15 +77,34 @@ export default function Contabilidade({ pedidos, pecas, pedidosSapatos, despesas
       ),
     [pecas, mesInicioPeriodo, mesSelecionado]
   );
+  // Venda de Plano de Assinatura já tem o mesmo campo dataRecebimento —
+  // entra no livro-caixa quando de fato caiu na conta (não na venda).
+  const recebidosPlanosDoMes = useMemo(
+    () =>
+      (planos || []).filter(
+        (pl) => pl.statusPagamentoVenda === "Recebido" && pl.dataRecebimento && pl.dataRecebimento.slice(0, 7) >= mesInicioPeriodo && pl.dataRecebimento.slice(0, 7) <= mesSelecionado
+      ),
+    [planos, mesInicioPeriodo, mesSelecionado]
+  );
 
   const totalDespesasPagas = despesasPagasDoMes.reduce((s, d) => s + totalDespesa(d), 0);
   const totalRecebidoCamisaria = recebidosCamisariaDoMes.reduce((s, p) => s + (parseFloat(p.aReceber.valor) || 0), 0);
   const totalRecebidoAlfaiataria = recebidosAlfaiatariaDoMes.reduce((s, p) => s + (parseFloat(p.valorVenda) || 0), 0);
-  const totalRecebido = totalRecebidoCamisaria + totalRecebidoAlfaiataria;
+  const totalRecebidoPlanos = recebidosPlanosDoMes.reduce((s, pl) => s + (parseFloat(pl.valorReceber) || 0), 0);
+  const totalRecebido = totalRecebidoCamisaria + totalRecebidoAlfaiataria + totalRecebidoPlanos;
   const saldoDoMes = totalRecebido - totalDespesasPagas;
 
   // Faturamento do mês (competência — vendido, pago ou não) só como
   // referência ao lado do que já é caixa de verdade — mesma fórmula do DRE.
+  // Plano de Assinatura conta pela data da VENDA (dataVenda), valor cheio,
+  // no mês em que foi vendido — decisão do Tales (26/12/2026).
+  const receitaPlanosCompetencia = useMemo(
+    () =>
+      (planos || [])
+        .filter((pl) => pl.dataVenda && pl.dataVenda.slice(0, 7) >= mesInicioPeriodo && pl.dataVenda.slice(0, 7) <= mesSelecionado)
+        .reduce((s, pl) => s + (parseFloat(pl.valorReceber) || 0), 0),
+    [planos, mesInicioPeriodo, mesSelecionado]
+  );
   const faturamentoDoMes = useMemo(() => {
     const pedidosMes = (pedidos || []).filter(
       (p) => !statusPedidoSemVenda(p.status) && (p.dataPedido || "").slice(0, 7) >= mesInicioPeriodo && (p.dataPedido || "").slice(0, 7) <= mesSelecionado
@@ -93,8 +112,12 @@ export default function Contabilidade({ pedidos, pecas, pedidosSapatos, despesas
     const pecasMes = (pecas || []).filter(
       (p) => !TIPOS_SAIDA_SEM_VENDA.includes(p.tipoSaida) && (p.dataPedido || "").slice(0, 7) >= mesInicioPeriodo && (p.dataPedido || "").slice(0, 7) <= mesSelecionado
     );
-    return pedidosMes.reduce((s, p) => s + (parseFloat(p.aReceber?.valor) || 0), 0) + pecasMes.reduce((s, p) => s + (parseFloat(p.valorVenda) || 0), 0);
-  }, [pedidos, pecas, mesInicioPeriodo, mesSelecionado]);
+    return (
+      pedidosMes.reduce((s, p) => s + (parseFloat(p.aReceber?.valor) || 0), 0) +
+      pecasMes.reduce((s, p) => s + (parseFloat(p.valorVenda) || 0), 0) +
+      receitaPlanosCompetencia
+    );
+  }, [pedidos, pecas, mesInicioPeriodo, mesSelecionado, receitaPlanosCompetencia]);
 
   // Guarda a lista de despesas de cada categoria, não só a soma — é o
   // que permite abrir "o que tem dentro desse Outros de R$X" direto na
@@ -178,9 +201,16 @@ export default function Contabilidade({ pedidos, pecas, pedidosSapatos, despesas
         valor: parseFloat(p.valorVenda) || 0,
         onClick: () => irParaPeca && irParaPeca(p.id),
       })),
+      ...recebidosPlanosDoMes.map((pl) => ({
+        data: pl.dataRecebimento,
+        descricao: pl.cliente,
+        tipo: "Plano de Assinatura",
+        valor: parseFloat(pl.valorReceber) || 0,
+        onClick: () => irParaPlano && irParaPlano(pl.id),
+      })),
     ];
     return linhas.sort((a, b) => b.data.localeCompare(a.data));
-  }, [despesasPagasDoMes, recebidosCamisariaDoMes, recebidosAlfaiatariaDoMes, irParaPedido, irParaPeca]);
+  }, [despesasPagasDoMes, recebidosCamisariaDoMes, recebidosAlfaiatariaDoMes, recebidosPlanosDoMes, irParaPedido, irParaPeca, irParaPlano]);
 
   return (
     <div>
@@ -235,6 +265,12 @@ export default function Contabilidade({ pedidos, pecas, pedidosSapatos, despesas
         <StatCard label={`Saldo ${modoTrimestre ? "do período" : "do mês"} (caixa)`} value={brl(saldoDoMes)} icon={Wallet} accent={saldoDoMes >= 0 ? VERDE : VERMELHO} />
         <StatCard label={`Faturamento ${modoTrimestre ? "do período" : "do mês"} (vendido, pago ou não)`} value={brl(faturamentoDoMes)} icon={Wallet} />
       </div>
+      {receitaPlanosCompetencia > 0 && (
+        <div className="mb-2 p-3" style={{ background: "#F6E3D9", borderRadius: 8, fontSize: 12, color: VERMELHO }}>
+          Do faturamento {modoTrimestre ? "do período" : "do mês"}, <strong>{brl(receitaPlanosCompetencia)}</strong> é
+          de Plano de Assinatura vendido (mês da venda). Já recebido de verdade (caixa): {brl(totalRecebidoPlanos)}.
+        </div>
+      )}
       <div className="flex items-start gap-2 mb-6 p-3" style={{ background: "#F3EEDF", borderRadius: 8, fontSize: 12, color: TEXT_MUTED }}>
         <Info size={16} style={{ flexShrink: 0, marginTop: 1 }} />
         <div>
@@ -245,7 +281,7 @@ export default function Contabilidade({ pedidos, pecas, pedidosSapatos, despesas
         </div>
       </div>
 
-      <FaturamentoPorMes pedidos={pedidos} pecas={pecas} />
+      <FaturamentoPorMes pedidos={pedidos} pecas={pecas} planos={planos} />
 
       <Card style={{ padding: 20 }} className="mb-6">
         <div className="fx-serif mb-3" style={{ fontSize: 15, fontWeight: 600 }}>

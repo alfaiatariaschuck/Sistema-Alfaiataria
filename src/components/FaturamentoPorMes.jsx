@@ -6,6 +6,7 @@ import { brl, statusPedidoSemVenda } from "../lib/helpers";
 // Mesma paleta camisaria/alfaiataria do gráfico "Peças vendidas por ano"
 // em Clientes.jsx — consistência entre os gráficos do sistema.
 const AZUL = "#2A78D6";
+const LARANJA_PLANO = "#9C4A1E";
 const ALTURA_GRAFICO = 150;
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
@@ -16,11 +17,13 @@ function rotuloMes(chave) {
 
 // Faturamento bruto lançado no mês (não é caixa recebido — isso já tem
 // seção própria de "Projeção"). Doação e pedidos emitidos de plano saem
-// da conta, mesmo critério do Relatório (não são venda nova).
-function calcularFaturamentoPorMes(pedidos, pecas) {
+// da conta (mesmo critério do Relatório — não são venda nova), mas a
+// venda do PLANO em si entra, no mês da venda (dataVenda) — valor cheio,
+// linha própria — decisão do Tales (26/12/2026).
+function calcularFaturamentoPorMes(pedidos, pecas, planos) {
   const mapa = new Map();
   function bucket(mes) {
-    if (!mapa.has(mes)) mapa.set(mes, { camisaria: 0, alfaiataria: 0 });
+    if (!mapa.has(mes)) mapa.set(mes, { camisaria: 0, alfaiataria: 0, planos: 0 });
     return mapa.get(mes);
   }
   pedidos.forEach((p) => {
@@ -35,14 +38,20 @@ function calcularFaturamentoPorMes(pedidos, pecas) {
     if (!valor) return;
     bucket(p.dataPedido.slice(0, 7)).alfaiataria += valor;
   });
+  (planos || []).forEach((pl) => {
+    if (!pl.dataVenda) return;
+    const valor = parseFloat(pl.valorReceber) || 0;
+    if (!valor) return;
+    bucket(pl.dataVenda.slice(0, 7)).planos += valor;
+  });
   return [...mapa.entries()]
-    .map(([mes, v]) => ({ mes, ...v, total: v.camisaria + v.alfaiataria }))
+    .map(([mes, v]) => ({ mes, ...v, total: v.camisaria + v.alfaiataria + v.planos }))
     .sort((a, b) => a.mes.localeCompare(b.mes))
     .slice(-12);
 }
 
-export default function FaturamentoPorMes({ pedidos, pecas }) {
-  const dados = useMemo(() => calcularFaturamentoPorMes(pedidos, pecas), [pedidos, pecas]);
+export default function FaturamentoPorMes({ pedidos, pecas, planos = [] }) {
+  const dados = useMemo(() => calcularFaturamentoPorMes(pedidos, pecas, planos), [pedidos, pecas, planos]);
   const [hover, setHover] = useState(null);
   const maxTotal = Math.max(1, ...dados.map((d) => d.total));
 
@@ -61,18 +70,22 @@ export default function FaturamentoPorMes({ pedidos, pecas }) {
           <span className="flex items-center gap-1.5">
             <span style={{ width: 9, height: 9, borderRadius: 2, background: COR_CATEGORIA_B, display: "inline-block" }} /> Alfaiataria
           </span>
+          <span className="flex items-center gap-1.5">
+            <span style={{ width: 9, height: 9, borderRadius: 2, background: LARANJA_PLANO, display: "inline-block" }} /> Plano de Assinatura
+          </span>
         </div>
       </div>
       <div style={{ fontSize: 11, color: TEXT_MUTED, marginBottom: 20 }}>
-        Últimos 12 meses, valor de venda lançado (não é caixa recebido) — exclui Doação e vendas de Plano de
-        Assinatura (não geram receita nova).
+        Últimos 12 meses, valor de venda lançado (não é caixa recebido) — exclui Doação e o pedido emitido de um
+        Plano de Assinatura (sem isso duplicaria a venda do plano, já contada no mês em que ele foi vendido).
       </div>
 
       <div className="flex items-end gap-2 md:gap-4" style={{ minHeight: ALTURA_GRAFICO + 50 }}>
         {dados.map((d) => {
           const alturaTotal = (d.total / maxTotal) * ALTURA_GRAFICO;
           const alturaAlfaiataria = d.total > 0 ? (d.alfaiataria / d.total) * alturaTotal : 0;
-          const alturaCamisaria = alturaTotal - alturaAlfaiataria;
+          const alturaPlanos = d.total > 0 ? (d.planos / d.total) * alturaTotal : 0;
+          const alturaCamisaria = alturaTotal - alturaAlfaiataria - alturaPlanos;
           const emFoco = hover === d.mes;
           return (
             <div
@@ -98,18 +111,30 @@ export default function FaturamentoPorMes({ pedidos, pecas }) {
                   }}
                 >
                   {rotuloMes(d.mes)}: {brl(d.total)} · Camisaria {brl(d.camisaria)} · Alfaiataria {brl(d.alfaiataria)}
+                  {d.planos > 0 && <> · Plano de Assinatura {brl(d.planos)}</>}
                 </div>
               )}
               <div className="fx-mono" style={{ fontSize: 12, fontWeight: 700, color: emFoco ? BRASS : INK, marginBottom: 6 }}>
                 {brl(d.total)}
               </div>
               <div className="flex flex-col justify-end w-full" style={{ height: ALTURA_GRAFICO, maxWidth: 44, margin: "0 auto" }}>
+                {alturaPlanos > 0 && (
+                  <div
+                    style={{
+                      height: Math.max(alturaPlanos, 3),
+                      background: LARANJA_PLANO,
+                      borderRadius: "4px 4px 0 0",
+                      marginBottom: alturaAlfaiataria > 0 || alturaCamisaria > 0 ? 2 : 0,
+                      opacity: emFoco ? 1 : 0.9,
+                    }}
+                  />
+                )}
                 {alturaAlfaiataria > 0 && (
                   <div
                     style={{
                       height: Math.max(alturaAlfaiataria, 3),
                       background: COR_CATEGORIA_B,
-                      borderRadius: "4px 4px 0 0",
+                      borderRadius: alturaPlanos > 0 ? "0 0 0 0" : "4px 4px 0 0",
                       marginBottom: alturaCamisaria > 0 ? 2 : 0,
                       opacity: emFoco ? 1 : 0.9,
                     }}
@@ -120,7 +145,7 @@ export default function FaturamentoPorMes({ pedidos, pecas }) {
                     style={{
                       height: Math.max(alturaCamisaria, 3),
                       background: AZUL,
-                      borderRadius: alturaAlfaiataria > 0 ? "0 0 0 0" : "4px 4px 0 0",
+                      borderRadius: alturaAlfaiataria > 0 || alturaPlanos > 0 ? "0 0 0 0" : "4px 4px 0 0",
                       opacity: emFoco ? 1 : 0.9,
                     }}
                   />
@@ -141,6 +166,7 @@ export default function FaturamentoPorMes({ pedidos, pecas }) {
               <th style={{ textAlign: "left", padding: "4px 8px", fontWeight: 600 }}>Mês</th>
               <th style={{ textAlign: "right", padding: "4px 8px", fontWeight: 600 }}>Camisaria</th>
               <th style={{ textAlign: "right", padding: "4px 8px", fontWeight: 600 }}>Alfaiataria</th>
+              <th style={{ textAlign: "right", padding: "4px 8px", fontWeight: 600 }}>Plano de Assinatura</th>
               <th style={{ textAlign: "right", padding: "4px 8px", fontWeight: 600 }}>Total</th>
             </tr>
           </thead>
@@ -150,6 +176,7 @@ export default function FaturamentoPorMes({ pedidos, pecas }) {
                 <td style={{ padding: "5px 8px" }}>{rotuloMes(d.mes)}</td>
                 <td style={{ padding: "5px 8px", textAlign: "right" }}>{brl(d.camisaria)}</td>
                 <td style={{ padding: "5px 8px", textAlign: "right" }}>{brl(d.alfaiataria)}</td>
+                <td style={{ padding: "5px 8px", textAlign: "right" }}>{brl(d.planos)}</td>
                 <td style={{ padding: "5px 8px", textAlign: "right", fontWeight: 700 }}>{brl(d.total)}</td>
               </tr>
             ))}

@@ -33,6 +33,20 @@ export function tipoSemVendaDoPedido(p) {
   return "";
 }
 
+// Faturamento de Plano de Assinatura "realizado" num mês — por
+// COMPETÊNCIA (campoData = "dataVenda", o padrão) ou por CAIXA
+// (campoData = "dataRecebimento", pro livro-caixa) — decisão do Tales
+// (26/12/2026): o valor cheio entra no mês da venda/recebimento, nunca
+// repartido pelos meses de entrega. Não conta como "camisa vendida" em
+// nenhum lugar — só as unidades que forem de fato emitidas mês a mês
+// (ver emitirPedidoDoPlano em Shell.jsx) contam na quantidade, uma de
+// cada vez, pra não distorcer a meta/ticket médio de camisa.
+export function receitaPlanosDoMes(planos, chaveMes, campoData = "dataVenda") {
+  return (planos || [])
+    .filter((pl) => pl[campoData] && pl[campoData].slice(0, 7) === chaveMes)
+    .reduce((s, pl) => s + (parseFloat(pl.valorReceber) || 0), 0);
+}
+
 // Pedido "fechado" pra fins de fila ativa: saiu da produção de vez,
 // seja porque foi vendido e entregue, seja porque foi doado/uso
 // pessoal (que também já foi entregue, só não virou venda).
