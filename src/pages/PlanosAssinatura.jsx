@@ -188,10 +188,11 @@ export default function PlanosAssinatura({ planos, onCampo, onMedida, onDescrica
                   )}
                   <button
                     onClick={() => setExpandido(aberto ? null : pl.id)}
-                    title="Editar medidas / características"
-                    style={{ background: aberto ? BRASS_SOFT : "transparent", border: `1px solid ${LINE}`, padding: "8px", borderRadius: 6 }}
+                    title="Editar pagamento / medidas / características"
+                    className="flex items-center gap-1"
+                    style={{ background: aberto ? BRASS_SOFT : "transparent", border: `1px solid ${LINE}`, padding: "8px 10px", borderRadius: 6, fontSize: 12, fontWeight: 600, color: INK_SOFT }}
                   >
-                    {aberto ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    Editar {aberto ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                   </button>
                   <button
                     onClick={() => {
