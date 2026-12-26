@@ -207,6 +207,13 @@ export const CATEGORIAS_DESPESA = [
 
 export const TIPOS_PECA = ["Traje", "Costume", "Casaco", "Bomber", "Calça", "Colete", "Blazer", "Outro"];
 
+// Tipos que contam pra avaliação de premiação (parecer jurídico de Joanna
+// Conzatti, 08/11/2026: blazer/paletó/casaco/bomber — aqui "Traje" e
+// "Costume" entram também porque já incluem o paletó na composição).
+// Calça e Colete vendidos avulsos NÃO contam — ticket e tempo de produção
+// bem menores, não representam o trabalho de alfaiate em si.
+export const TIPOS_PECA_ELEGIVEIS_PREMIACAO = ["Traje", "Costume", "Casaco", "Bomber", "Blazer"];
+
 // Peças-base (aba Aviamentos) que compõem cada tipo de peça vendido —
 // confirmado batendo com os valores de aviamentos que o Tales já tinha
 // fechado (ex: Costume = Paletó+Calça = R$267,86 exato). "Outro" fica

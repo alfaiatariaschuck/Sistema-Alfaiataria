@@ -11,6 +11,7 @@ import {
   INK,
   LINE,
   TEXT_MUTED,
+  TIPOS_PECA_ELEGIVEIS_PREMIACAO,
   TIPOS_SAIDA_SEM_VENDA,
   inputStyle,
 } from "../lib/constants";
@@ -885,6 +886,16 @@ export default function HistoricoProducao({
     return { total, media: total / comMargemConsiderada.length };
   }, [comMargemConsiderada]);
 
+  // Ticket médio (preço de venda, não margem) dos mesmos tipos marcados
+  // acima em "Entram no total/margem por cliente" — pedido do Tales
+  // (26/12/2026): poder ver a média excluindo Calça/Colete (ou qualquer
+  // outro tipo avulso) sem precisar calcular na mão.
+  const ticketMedioResumo = useMemo(() => {
+    if (!comMargemConsiderada.length) return null;
+    const total = comMargemConsiderada.reduce((s, p) => s + (parseFloat(p.valorVenda) || 0), 0);
+    return { total, media: total / comMargemConsiderada.length, qtd: comMargemConsiderada.length };
+  }, [comMargemConsiderada]);
+
   // Calça e Colete avulsos, separados do resto — pedido do Tales
   // (14/11/2026): como só existem como esse tipo quando vendidos
   // sozinhos (dentro de um Costume/Traje eles já entram como
@@ -922,6 +933,33 @@ export default function HistoricoProducao({
         mapa.set(nome, (mapa.get(nome) || 0) + 1);
       });
     return [...mapa.entries()].map(([nome, qtd]) => ({ chave: nome, valor: qtd })).sort((a, b) => b.valor - a.valor);
+  }, [entregues]);
+
+  // Base pra avaliação de premiação: só os tipos elegíveis (ver
+  // TIPOS_PECA_ELEGIVEIS_PREMIACAO), mês a mês, por quem entregou —
+  // pedido do Tales (26/12/2026): "quero ter o controle disso bem claro
+  // o que foi entregue por mês, pra poder computar isso". Mês aqui é o da
+  // ENTREGA (igual ao resto do histórico), não do pedido.
+  const entregasElegiveisPorMesResponsavel = useMemo(() => {
+    const elegiveis = entregues.filter((p) => TIPOS_PECA_ELEGIVEIS_PREMIACAO.includes(p.tipoPeca));
+    const nomes = [...new Set(elegiveis.map((p) => p.responsavel || "Sem responsável"))].sort();
+    const porMesMap = new Map();
+    elegiveis.forEach((p) => {
+      const mes = p.dataEntrega.slice(0, 7);
+      const nome = p.responsavel || "Sem responsável";
+      if (!porMesMap.has(mes)) porMesMap.set(mes, new Map());
+      const porNome = porMesMap.get(mes);
+      porNome.set(nome, (porNome.get(nome) || 0) + 1);
+    });
+    const linhas = [...porMesMap.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([mes, porNome]) => ({
+        mes,
+        rotulo: rotuloMes(mes),
+        porNome,
+        total: nomes.reduce((s, n) => s + (porNome.get(n) || 0), 0),
+      }));
+    return { nomes, linhas };
   }, [entregues]);
 
   // Sazonalidade: vendas agrupadas por MÊS DO ANO (não pela data
@@ -1106,6 +1144,50 @@ export default function HistoricoProducao({
             Quantidade de peças que precisaram de ajuste extra além do fluxo normal, por quem produziu.
           </div>
           <BarraSimples dados={retrabalhoPorResponsavel} sufixoValor="" formatarTooltip={(d) => `${d.chave}: ${d.valor} peça(s) com retrabalho`} />
+        </Card>
+      )}
+
+      {mostrarComparativos && entregasElegiveisPorMesResponsavel.linhas.length > 0 && (
+        <Card style={{ padding: 20 }} className="mb-6">
+          <div className="fx-serif mb-1" style={{ fontSize: 15, fontWeight: 600 }}>
+            Peças elegíveis entregues — mês a mês, por responsável
+          </div>
+          <div style={{ fontSize: 11, color: TEXT_MUTED, marginBottom: 16 }}>
+            Base pra avaliação de premiação: só Traje, Costume, Casaco, Bomber e Blazer — Calça/Colete vendidos
+            avulsos não entram aqui (mesmo critério do parecer jurídico). Mês pela data de entrega.
+          </div>
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+              <thead>
+                <tr style={{ borderBottom: `1px solid ${LINE}`, textAlign: "left", color: TEXT_MUTED }}>
+                  <th style={{ padding: "6px 8px" }}>Mês</th>
+                  {entregasElegiveisPorMesResponsavel.nomes.map((nome) => (
+                    <th key={nome} className="fx-mono" style={{ padding: "6px 8px", textAlign: "right" }}>
+                      {nome}
+                    </th>
+                  ))}
+                  <th className="fx-mono" style={{ padding: "6px 8px", textAlign: "right", fontWeight: 700 }}>
+                    Total
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {entregasElegiveisPorMesResponsavel.linhas.map((l) => (
+                  <tr key={l.mes} style={{ borderBottom: `1px solid ${LINE}` }}>
+                    <td style={{ padding: "8px", fontWeight: 600, color: INK }}>{l.rotulo}</td>
+                    {entregasElegiveisPorMesResponsavel.nomes.map((nome) => (
+                      <td key={nome} className="fx-mono" style={{ padding: "8px", textAlign: "right" }}>
+                        {l.porNome.get(nome) || 0}
+                      </td>
+                    ))}
+                    <td className="fx-mono" style={{ padding: "8px", textAlign: "right", fontWeight: 700 }}>
+                      {l.total}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Card>
       )}
 
@@ -1455,14 +1537,14 @@ export default function HistoricoProducao({
           <>
             <Card style={{ padding: 20 }} className="mb-6">
               <div className="fx-serif mb-1" style={{ fontSize: 15, fontWeight: 600 }}>
-                Margem média por tipo de peça
+                Margem e ticket médio por tipo de peça
               </div>
               <div style={{ fontSize: 11, color: TEXT_MUTED, marginBottom: 20 }}>
                 Venda menos o custo real (tecido + aviamentos pela composição do tipo + mão de obra real da equipe, rateada pela hora). Margem líquida aproximada.
                 {margemResumo && ` Margem total (considerada): ${brl(margemResumo.total)}.`}
               </div>
-              <div className="mb-4 flex items-center gap-2 flex-wrap" style={{ fontSize: 12 }}>
-                <span style={{ color: TEXT_MUTED }}>Entram no total/margem por cliente:</span>
+              <div className="mb-3 flex items-center gap-2 flex-wrap" style={{ fontSize: 12 }}>
+                <span style={{ color: TEXT_MUTED }}>Entram no total/margem/ticket médio abaixo — desmarque pra ver sem Calça/Colete (ou qualquer outro tipo):</span>
                 {margemPorTipo.map((d) => {
                   const marcado = !tiposExcluidosMargem.has(d.chave);
                   return (
@@ -1484,6 +1566,14 @@ export default function HistoricoProducao({
                   );
                 })}
               </div>
+              {ticketMedioResumo && (
+                <div
+                  className="fx-mono mb-4"
+                  style={{ fontSize: 12, fontWeight: 700, color: INK, background: "#F3EEDF", display: "inline-block", padding: "6px 12px", borderRadius: 6 }}
+                >
+                  Ticket médio (peças marcadas): {brl(ticketMedioResumo.media)} · {ticketMedioResumo.qtd} peça(s) · total {brl(ticketMedioResumo.total)}
+                </div>
+              )}
               <BarraSimples dados={margemPorTipo} sufixoValor="" formatarTooltip={(d) => `${d.chave}: ${brl(d.valor)} de margem em média (${d.qtd} peça(s))`} />
             </Card>
 

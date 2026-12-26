@@ -10,6 +10,7 @@ export function pecaVazia() {
     indicadoPor: "",
     indicadoPorCpf: "",
     tipoPeca: "Traje",
+    quantidade: 1,
     dataPedido: hojeISO(),
     previsaoEntrega: "",
     previsaoManual: false,
@@ -205,63 +206,75 @@ export function usePedidosAlfaiataria() {
     recarregar();
   }, [recarregar]);
 
+  // quantidade > 1 cria N peças idênticas (mesmo tipo/cliente/medidas/valor
+  // cada), uma por linha no banco — pedido do Tales (26/12/2026): até aqui
+  // "2 blazer" virava 1 registro só, então só aparecia 1 peça na fila de
+  // produção (em vez de 2) e só contava 1 na entrega do mês (distorcendo a
+  // contagem que alimenta a avaliação de premiação).
   async function criarPeca(p) {
     return comIndicador(async () => {
       const clienteId = await encontrarOuCriarCliente(p.cliente, { origem: p.origemCliente, indicadoPor: p.indicadoPor, indicadoPorCpf: p.indicadoPorCpf });
-      const { data: pecaRow, error } = await supabase
-        .from("pedidos_alfaiataria")
-        .insert({
-          cliente_id: clienteId,
-          tipo_peca: p.tipoPeca,
-          data_pedido: p.dataPedido,
-          previsao_entrega: p.previsaoEntrega || null,
-          data_limite_evento: p.dataLimiteEvento || null,
-          data_cobranca: p.dataCobranca || null,
-          status: p.status,
-          tipo_saida: p.tipoSaida || "Venda",
-          forma_pagamento: p.formaPagamento || null,
-          forma_pagamento_entrada: p.formaPagamentoEntrada || null,
-          forma_pagamento_restante: p.formaPagamentoRestante || null,
-          valor_venda: p.valorVenda === "" ? null : Number(p.valorVenda),
-          valor_liquido_recebido: p.valorLiquidoRecebido === "" || p.valorLiquidoRecebido == null ? null : Number(p.valorLiquidoRecebido),
-          status_pagamento_venda: p.statusPagamentoVenda || null,
-          pagamento_dividido: !!p.pagamentoDividido,
-          valor_entrada: p.valorEntrada === "" ? null : Number(p.valorEntrada),
-          status_entrada: p.statusEntrada || null,
-          valor_restante: p.valorRestante === "" ? null : Number(p.valorRestante),
-          status_restante: p.statusRestante || null,
-          medidas: p.medidas,
-          caracteristicas: p.caracteristicas,
-          observacoes: p.observacoes || null,
-          enviado_icaro: false,
-          medidas_novas: !!p.medidasNovas,
-          tecido_chegou: false,
-          status_tecido: "aguardando",
-        })
-        .select("id")
-        .single();
-      if (error) throw error;
+      const quantidade = Math.max(1, parseInt(p.quantidade, 10) || 1);
+      const idsNovos = [];
 
-      const tecidosParaInserir = (p.tecidos || [])
-        .filter((t) => t.codigo || t.fornecedor || t.numero || t.nomenclatura || t.metragem || t.valorMetro)
-        .map((t, i) => ({
-          pedido_alfaiataria_id: pecaRow.id,
-          codigo: t.codigo || null,
-          nomenclatura: t.nomenclatura || null,
-          qtd: Number(t.qtd) || 1,
-          numero: t.numero || null,
-          fornecedor: t.fornecedor || null,
-          metragem: t.metragem || null,
-          valor_metro: t.valorMetro === "" || t.valorMetro == null ? null : Number(t.valorMetro),
-          comprado: !!t.comprado,
-          ordem: i,
-        }));
-      if (tecidosParaInserir.length) {
-        const { error: errTec } = await supabase.from("tecidos").insert(tecidosParaInserir);
-        if (errTec) throw errTec;
+      for (let i = 0; i < quantidade; i++) {
+        const { data: pecaRow, error } = await supabase
+          .from("pedidos_alfaiataria")
+          .insert({
+            cliente_id: clienteId,
+            tipo_peca: p.tipoPeca,
+            data_pedido: p.dataPedido,
+            previsao_entrega: p.previsaoEntrega || null,
+            data_limite_evento: p.dataLimiteEvento || null,
+            data_cobranca: p.dataCobranca || null,
+            status: p.status,
+            tipo_saida: p.tipoSaida || "Venda",
+            forma_pagamento: p.formaPagamento || null,
+            forma_pagamento_entrada: p.formaPagamentoEntrada || null,
+            forma_pagamento_restante: p.formaPagamentoRestante || null,
+            valor_venda: p.valorVenda === "" ? null : Number(p.valorVenda),
+            valor_liquido_recebido: p.valorLiquidoRecebido === "" || p.valorLiquidoRecebido == null ? null : Number(p.valorLiquidoRecebido),
+            status_pagamento_venda: p.statusPagamentoVenda || null,
+            pagamento_dividido: !!p.pagamentoDividido,
+            valor_entrada: p.valorEntrada === "" ? null : Number(p.valorEntrada),
+            status_entrada: p.statusEntrada || null,
+            valor_restante: p.valorRestante === "" ? null : Number(p.valorRestante),
+            status_restante: p.statusRestante || null,
+            medidas: p.medidas,
+            caracteristicas: p.caracteristicas,
+            observacoes: p.observacoes || null,
+            enviado_icaro: false,
+            medidas_novas: !!p.medidasNovas,
+            tecido_chegou: false,
+            status_tecido: "aguardando",
+          })
+          .select("id")
+          .single();
+        if (error) throw error;
+        idsNovos.push(pecaRow.id);
+
+        const tecidosParaInserir = (p.tecidos || [])
+          .filter((t) => t.codigo || t.fornecedor || t.numero || t.nomenclatura || t.metragem || t.valorMetro)
+          .map((t, i2) => ({
+            pedido_alfaiataria_id: pecaRow.id,
+            codigo: t.codigo || null,
+            nomenclatura: t.nomenclatura || null,
+            qtd: Number(t.qtd) || 1,
+            numero: t.numero || null,
+            fornecedor: t.fornecedor || null,
+            metragem: t.metragem || null,
+            valor_metro: t.valorMetro === "" || t.valorMetro == null ? null : Number(t.valorMetro),
+            comprado: !!t.comprado,
+            ordem: i2,
+          }));
+        if (tecidosParaInserir.length) {
+          const { error: errTec } = await supabase.from("tecidos").insert(tecidosParaInserir);
+          if (errTec) throw errTec;
+        }
       }
+
       await recarregar();
-      return { id: pecaRow.id, clienteId };
+      return { id: idsNovos[0], ids: idsNovos, clienteId };
     });
   }
 

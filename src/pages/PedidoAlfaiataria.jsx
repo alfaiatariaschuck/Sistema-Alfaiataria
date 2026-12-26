@@ -236,6 +236,21 @@ export default function PedidoAlfaiataria({
                 ))}
               </select>
             </Field>
+            <Field label="Quantidade">
+              <input
+                type="number"
+                min="1"
+                style={inputStyle}
+                value={novaPeca.quantidade}
+                onChange={(e) => setNovaPeca({ ...novaPeca, quantidade: e.target.value })}
+              />
+              {Number(novaPeca.quantidade) > 1 && (
+                <span style={{ fontSize: 10, color: TEXT_MUTED }}>
+                  Cria {novaPeca.quantidade} peças idênticas (mesmo tipo, cliente, medidas e valor cada) — cada uma
+                  aparece separada na produção e na entrega, pra contar certo.
+                </span>
+              )}
+            </Field>
             <Field label="Data">
               <input type="date" style={inputStyle} value={novaPeca.dataPedido} onChange={(e) => setNovaPeca({ ...novaPeca, dataPedido: e.target.value })} />
             </Field>
