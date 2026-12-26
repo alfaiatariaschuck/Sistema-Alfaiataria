@@ -240,7 +240,6 @@ export default function Shell() {
     erro: erroPecas,
     saving: savingPecas,
     criarPeca,
-    duplicarPeca,
     atualizarCampo: atualizarCampoPeca,
     pausarPeca,
     retomarPeca,
@@ -842,10 +841,6 @@ export default function Shell() {
     onRemover: (id) => {
       removerPeca(id);
       setSelecionadaPeca(null);
-    },
-    onDuplicar: async (id) => {
-      const { id: novoId } = await duplicarPeca(id);
-      irParaPeca(novoId);
     },
     onAddTecido: adicionarTecidoPeca,
     onTecido: atualizarTecidoPeca,
