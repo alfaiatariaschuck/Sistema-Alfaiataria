@@ -130,7 +130,7 @@ export default function Consolidado({ pedidos, pecas, planos, irPara, irParaPeca
   });
 
   const filtrados = filtradosSemForma
-    .filter((l) => forma === "Todas" || l.formaPagamento === forma)
+    .filter((l) => forma === "Todas" || (forma === "__sem_forma__" ? !l.formaPagamento : l.formaPagamento === forma))
     .sort((a, b) => b.dataPedido.localeCompare(a.dataPedido));
 
   // Resumo por forma de pagamento — "— não informada —" é o que explica
@@ -219,9 +219,10 @@ export default function Consolidado({ pedidos, pecas, planos, irPara, irParaPeca
           </Field>
           <Field label="Forma de pagamento">
             <select style={inputStyle} value={forma} onChange={(e) => setForma(e.target.value)}>
-              <option>Todas</option>
+              <option value="Todas">Todas</option>
+              <option value="__sem_forma__">— não informada —</option>
               {FORMAS_PAGAMENTO.map((f) => (
-                <option key={f}>{f}</option>
+                <option key={f} value={f}>{f}</option>
               ))}
             </select>
           </Field>
@@ -230,9 +231,14 @@ export default function Consolidado({ pedidos, pecas, planos, irPara, irParaPeca
           <div className="mt-4 pt-4 flex flex-wrap gap-x-5 gap-y-1" style={{ borderTop: `1px solid ${LINE}` }}>
             <span style={{ fontSize: 11, color: TEXT_MUTED, fontWeight: 600 }}>Por forma de pagamento (no período/linha/busca acima, sem o filtro de forma):</span>
             {resumoPorForma.map(([chave, valor]) => (
-              <span key={chave} className="fx-mono" style={{ fontSize: 12 }}>
+              <button
+                key={chave}
+                onClick={() => setForma(chave === "— não informada —" ? "__sem_forma__" : chave)}
+                className="fx-mono"
+                style={{ fontSize: 12, textDecoration: "underline", textUnderlineOffset: 2 }}
+              >
                 {chave}: <strong style={{ color: chave === "— não informada —" ? "#9C4A1E" : undefined }}>{brl(valor)}</strong>
-              </span>
+              </button>
             ))}
           </div>
         )}
