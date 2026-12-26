@@ -26,6 +26,7 @@ export function planoVazio() {
     statusRestante: "Pendente",
     valorFabiana: "",
     formaPagamento: "",
+    valorLiquidoRecebido: "",
     dataCobranca: "",
     dataRecebimento: "",
     medidas: medidasVazias(),
@@ -53,6 +54,7 @@ function rowParaPlano(row) {
     statusRestante: row.status_restante || "Pendente",
     valorFabiana: row.valor_pago_fabiana ?? "",
     formaPagamento: row.forma_pagamento || "",
+    valorLiquidoRecebido: row.valor_liquido_recebido ?? "",
     dataCobranca: row.data_cobranca || "",
     dataRecebimento: row.data_recebimento || "",
     medidas: { ...medidasVazias(), ...(row.medidas || {}) },
@@ -79,6 +81,7 @@ const CAMPO_PARA_COLUNA = {
   statusRestante: "status_restante",
   valorFabiana: "valor_pago_fabiana",
   formaPagamento: "forma_pagamento",
+  valorLiquidoRecebido: "valor_liquido_recebido",
   dataCobranca: "data_cobranca",
   dataRecebimento: "data_recebimento",
   medidas: "medidas",
@@ -137,6 +140,7 @@ export function usePlanosAssinatura() {
         status_restante: pl.statusRestante || null,
         valor_pago_fabiana: pl.valorFabiana === "" || pl.valorFabiana == null ? null : Number(pl.valorFabiana),
         forma_pagamento: pl.formaPagamento || null,
+        valor_liquido_recebido: pl.valorLiquidoRecebido === "" || pl.valorLiquidoRecebido == null ? null : Number(pl.valorLiquidoRecebido),
         data_cobranca: pl.dataCobranca || null,
         data_recebimento: pl.dataRecebimento || null,
         medidas: pl.medidas,
@@ -172,7 +176,7 @@ export function usePlanosAssinatura() {
     setPlanos((prev) => prev.map((pl) => (pl.id === planoId ? { ...pl, [campo]: valor, ...patchRecebimento } : pl)));
     const coluna = CAMPO_PARA_COLUNA[campo];
     if (!coluna) return;
-    const CAMPOS_NUMERICOS = ["quantidade", "qtEntregue", "valorReceber", "valorFabiana", "valorEntrada", "valorRestante"];
+    const CAMPOS_NUMERICOS = ["quantidade", "qtEntregue", "valorReceber", "valorFabiana", "valorEntrada", "valorRestante", "valorLiquidoRecebido"];
     const CAMPOS_DATA = ["dataVenda", "dataCobranca", "dataRecebimento"];
     const valorFinal = CAMPOS_NUMERICOS.includes(campo)
       ? valor === ""

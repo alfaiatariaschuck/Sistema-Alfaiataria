@@ -3,7 +3,8 @@ import { CheckCircle2, ChevronDown, ChevronUp, Clock, PackageCheck, Search, Send
 import { Card, Empty, Field, PageTitle, Pill, StatCard } from "../components/ui";
 import { CampoDescricao } from "../components/CampoComOpcoes";
 import { CampoPagamento } from "../components/CampoPagamento";
-import { BRASS, BRASS_SOFT, DESC_CAMPOS, FORNECEDORES_TECIDO, INK_SOFT, LINE, MEDIDA_LABELS, TEXT_MUTED, inputStyle, rotuloMedida } from "../lib/constants";
+import TaxaCartaoRecebido from "../components/TaxaCartaoRecebido";
+import { BRASS, BRASS_SOFT, DESC_CAMPOS, FORMAS_PAGAMENTO, FORNECEDORES_TECIDO, INK_SOFT, LINE, MEDIDA_LABELS, TEXT_MUTED, inputStyle, rotuloMedida } from "../lib/constants";
 import { brl, finalDaMedida, fmtData, statusDividido, totalDividido } from "../lib/helpers";
 
 export default function PlanosAssinatura({ planos, onCampo, onMedida, onDescricao, onAddTecido, onTecido, onRemover, onEmitir }) {
@@ -313,6 +314,21 @@ export default function PlanosAssinatura({ planos, onCampo, onMedida, onDescrica
                       statusRestante={pl.statusRestante}
                       onValorRestante={(v) => setPagamentoPlano(pl, { valorRestante: v })}
                       onStatusRestante={(v) => setPagamentoPlano(pl, { statusRestante: v })}
+                    />
+                    <div className="mt-3">
+                      <Field label="Forma de pagamento">
+                        <select style={inputStyle} value={pl.formaPagamento || ""} onChange={(e) => onCampo(pl.id, "formaPagamento", e.target.value)}>
+                          <option value="">Selecione</option>
+                          {FORMAS_PAGAMENTO.map((f) => (
+                            <option key={f}>{f}</option>
+                          ))}
+                        </select>
+                      </Field>
+                    </div>
+                    <TaxaCartaoRecebido
+                      valorVenda={pl.valorReceber}
+                      valorLiquidoRecebido={pl.valorLiquidoRecebido}
+                      onChange={(v) => onCampo(pl.id, "valorLiquidoRecebido", v)}
                     />
                   </div>
 
