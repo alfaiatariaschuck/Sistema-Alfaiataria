@@ -278,6 +278,59 @@ export function usePedidosAlfaiataria() {
     });
   }
 
+  // Duplica uma peça já lançada — pra corrigir pedidos antigos que
+  // entraram como 1 registro só quando eram 2+ unidades (ex.: "2 blazer"
+  // virou 1 linha antes do campo Quantidade existir). Mantém cliente,
+  // tipo, data do pedido, medidas/características e os valores de venda,
+  // mas volta a cópia pro início da fila de produção (sem data de
+  // início/entrega, sem retrabalho) e SEM tecido — o consumo de tecido da
+  // peça original pode já valer pras duas juntas, então duplicar o
+  // tecido arriscaria contar metragem/baixa de estoque em dobro; melhor
+  // o Tales lançar o tecido da cópia manualmente.
+  async function duplicarPeca(pecaId) {
+    return comIndicador(async () => {
+      const original = pecas.find((p) => p.id === pecaId);
+      if (!original) throw new Error("Peça não encontrada.");
+      const { data: pecaRow, error } = await supabase
+        .from("pedidos_alfaiataria")
+        .insert({
+          cliente_id: original.clienteId,
+          tipo_peca: original.tipoPeca,
+          data_pedido: original.dataPedido,
+          previsao_entrega: null,
+          data_limite_evento: original.dataLimiteEvento || null,
+          data_cobranca: null,
+          status: "Aguardando Produção",
+          tipo_saida: original.tipoSaida || "Venda",
+          forma_pagamento: original.formaPagamento || null,
+          forma_pagamento_entrada: original.formaPagamentoEntrada || null,
+          forma_pagamento_restante: original.formaPagamentoRestante || null,
+          valor_venda: original.valorVenda === "" || original.valorVenda == null ? null : Number(original.valorVenda),
+          valor_liquido_recebido: null,
+          status_pagamento_venda: original.statusPagamentoVenda || null,
+          pagamento_dividido: !!original.pagamentoDividido,
+          valor_entrada: original.valorEntrada === "" || original.valorEntrada == null ? null : Number(original.valorEntrada),
+          status_entrada: original.statusEntrada || null,
+          valor_restante: original.valorRestante === "" || original.valorRestante == null ? null : Number(original.valorRestante),
+          status_restante: original.statusRestante || null,
+          medidas: original.medidas,
+          caracteristicas: original.caracteristicas,
+          observacoes: original.observacoes ? `${original.observacoes} (cópia — peça duplicada)` : "Peça duplicada",
+          responsavel: original.responsavel || null,
+          prioridade: original.prioridade || "Normal",
+          enviado_icaro: false,
+          medidas_novas: !!original.medidasNovas,
+          tecido_chegou: false,
+          status_tecido: "aguardando",
+        })
+        .select("id")
+        .single();
+      if (error) throw error;
+      await recarregar();
+      return { id: pecaRow.id };
+    });
+  }
+
   async function atualizarCampo(pecaId, campo, valor) {
     const pecaAtual = pecas.find((p) => p.id === pecaId);
     const marcarEntrega = campo === "status" && valor === "Entregue" && pecaAtual && !pecaAtual.dataEntrega;
@@ -486,6 +539,7 @@ export function usePedidosAlfaiataria() {
     saving: emAndamento > 0,
     recarregar,
     criarPeca,
+    duplicarPeca,
     atualizarCampo,
     pausarPeca,
     retomarPeca,

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Camera, CheckCircle2, Clock, Printer, Save, Trash2 } from "lucide-react";
+import { Camera, CheckCircle2, Clock, Copy, Printer, Save, Trash2 } from "lucide-react";
 import { Card, Field, Pill } from "../components/ui";
 import { CampoComOpcoes } from "../components/CampoComOpcoes";
 import { CampoPagamento } from "../components/CampoPagamento";
@@ -52,6 +52,7 @@ export default function DetalhePeca({
   onCaracteristica,
   onResponsavelSecao,
   onRemover,
+  onDuplicar,
   onAddTecido,
   onTecido,
   estoqueTecidos,
@@ -73,6 +74,7 @@ export default function DetalhePeca({
   const [mostrarFicha, setMostrarFicha] = useState(false);
   const [confirmado, setConfirmado] = useState(false);
   const [notaPausa, setNotaPausa] = useState("");
+  const [duplicando, setDuplicando] = useState(false);
   const sugestaoPrevisao = p.dataInicioProducao ? previsaoEstimada(p, mediaDiasPorTipo?.(p.tipoPeca)) : previsoesFila?.get(p.id) || null;
   const previsaoEfetivaAtual = previsaoEfetivaDe(p, sugestaoPrevisao);
   const statusEventoAtual = statusEvento({ ...p, previsaoEfetiva: previsaoEfetivaAtual });
@@ -112,15 +114,35 @@ export default function DetalhePeca({
             {!p.enviadoIcaro && <Pill text="📨 Não enviado pro Icaro" style={{ bg: "#DCE4EE", fg: "#2E4A6B" }} />}
           </div>
         </div>
-        <button
-          onClick={() => {
-            if (confirm("Excluir este lançamento?")) onRemover(p.id);
-          }}
-          className="flex items-center gap-1"
-          style={{ color: "#9C4A1E", fontSize: 13 }}
-        >
-          <Trash2 size={14} /> Excluir
-        </button>
+        <div className="flex items-center gap-4">
+          {onDuplicar && (
+            <button
+              disabled={duplicando}
+              onClick={async () => {
+                if (!confirm("Lançar outra peça igual a essa (mesmo cliente, tipo, medidas e valor), do zero na fila de produção?\n\nUse isso pra corrigir um pedido antigo que era de 2+ peças e entrou como 1 só — depois ajuste tecido e o valor de venda na cópia se precisar.")) return;
+                setDuplicando(true);
+                try {
+                  await onDuplicar(p.id);
+                } finally {
+                  setDuplicando(false);
+                }
+              }}
+              className="flex items-center gap-1"
+              style={{ color: BRASS, fontSize: 13, opacity: duplicando ? 0.6 : 1 }}
+            >
+              <Copy size={14} /> {duplicando ? "Duplicando..." : "Duplicar peça"}
+            </button>
+          )}
+          <button
+            onClick={() => {
+              if (confirm("Excluir este lançamento?")) onRemover(p.id);
+            }}
+            className="flex items-center gap-1"
+            style={{ color: "#9C4A1E", fontSize: 13 }}
+          >
+            <Trash2 size={14} /> Excluir
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 mb-6">
