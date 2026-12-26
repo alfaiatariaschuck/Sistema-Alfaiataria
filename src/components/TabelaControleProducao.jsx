@@ -87,24 +87,6 @@ export default function TabelaControleProducao({
     });
   }, [enriquecidas, ordenarPor, ordemDesc]);
 
-  // Agrupa peças lançadas juntas (mesmo grupoPedidoId — ver Quantidade no
-  // Pedido Alfaiataria) em blocos visuais, só quando ficam consecutivas na
-  // ordenação atual — não muda a ordenação/o "mover" de lugar nenhum, só
-  // agrupa visualmente o que já está lado a lado.
-  const blocos = useMemo(() => {
-    const grupos = [];
-    ordenadas.forEach((p) => {
-      const chave = p.grupoPedidoId || p.id;
-      const ultimo = grupos[grupos.length - 1];
-      if (ultimo && ultimo.chave === chave) {
-        ultimo.itens.push(p);
-      } else {
-        grupos.push({ chave, itens: [p] });
-      }
-    });
-    return grupos;
-  }, [ordenadas]);
-
   function ordenarPorColuna(coluna) {
     if (ordenarPor === coluna) {
       setOrdemDesc((v) => !v);
@@ -160,278 +142,230 @@ export default function TabelaControleProducao({
           </tr>
         </thead>
         <tbody>
-          {(() => {
-            let i = 0; // índice no "ordenadas" plano — mantém mover()/arrows idênticos a antes, mesmo agrupado
-            return blocos.map((bloco) => {
-              const agrupado = bloco.itens.length > 1;
-              const linhas = [];
-
-              if (agrupado) {
-                const primeiro = bloco.itens[0];
-                linhas.push(
-                  <tr key={`grupo-${bloco.chave}`} style={{ borderBottom: `1px solid ${LINE}` }}>
-                    <td style={{ padding: "12px 12px 4px", color: TEXT_MUTED }}>{i + 1}</td>
-                    <td colSpan={11} style={{ padding: "12px 12px 4px" }}>
-                      <span style={{ fontWeight: 600 }}>{primeiro.cliente || "Sem nome"}</span>
+          {ordenadas.map((p, i) => {
+            const hoje = new Date().toISOString().slice(0, 10);
+            const daqui7dias = new Date();
+            daqui7dias.setDate(daqui7dias.getDate() + 7);
+            const limiteRisco = daqui7dias.toISOString().slice(0, 10);
+            const atrasado = p.status !== "Entregue" && p.previsaoEfetiva && p.previsaoEfetiva < hoje;
+            const emRisco = p.status !== "Entregue" && !atrasado && p.previsaoEfetiva && p.previsaoEfetiva <= limiteRisco;
+            const pausado = p.situacao === "Pausado";
+            const corLinhaEvento = p.statusEvento === "risco" ? "#FCEFC7" : undefined;
+            return (
+              <tr key={p.id} style={{ borderBottom: `1px solid ${LINE}`, background: corLinhaEvento }} className="fx-row-hover">
+                <td style={{ padding: "12px", color: TEXT_MUTED }}>
+                  {podeEditarAtribuicao && onReordenar && !ordenarPor ? (
+                    <div className="flex items-center gap-1">
+                      <span>{i + 1}</span>
+                      <div className="flex flex-col">
+                        <button onClick={() => mover(p.id, -1)} disabled={i === 0} style={{ color: i === 0 ? "#C9C2B0" : BRASS, lineHeight: 0 }} title="Mover pra cima">
+                          <ChevronUp size={13} />
+                        </button>
+                        <button onClick={() => mover(p.id, 1)} disabled={i === ordenadas.length - 1} style={{ color: i === ordenadas.length - 1 ? "#C9C2B0" : BRASS, lineHeight: 0 }} title="Mover pra baixo">
+                          <ChevronDown size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    i + 1
+                  )}
+                </td>
+                <td onClick={() => onAbrir && onAbrir(p.id)} style={{ padding: "12px", cursor: onAbrir ? "pointer" : "default", whiteSpace: "nowrap" }}>
+                  <div className="flex items-center gap-1.5">
+                    <span style={{ fontWeight: 600 }}>{p.cliente || "Sem nome"}</span>
+                    <div
+                      title={`${p.percentual}% concluído — ${statusParaEtapa("alfaiataria", p.status).label}`}
+                      style={{ background: LINE, borderRadius: 3, height: 6, width: 56, flexShrink: 0 }}
+                    >
+                      <div style={{ width: `${p.percentual}%`, background: BRASS, height: 6, borderRadius: 3 }} />
+                    </div>
+                    {p.dataLimiteEvento && (
                       <span
-                        className="fx-mono"
-                        style={{ fontSize: 10, fontWeight: 700, color: BRASS, background: "#DDE2E7", padding: "2px 7px", borderRadius: 10, marginLeft: 8 }}
+                        className="flex items-center gap-1"
+                        title={`Data limite (evento): ${fmtData(p.dataLimiteEvento)}`}
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          color: p.statusEvento === "atrasado" ? VERMELHO : p.statusEvento === "risco" ? "#8A6A0C" : TEXT_MUTED,
+                        }}
                       >
-                        {bloco.itens.length} itens
+                        <PartyPopper size={11} /> {fmtData(p.dataLimiteEvento)}
                       </span>
-                    </td>
-                  </tr>
-                );
-              }
-
-              bloco.itens.forEach((p) => {
-                const idxAtual = i;
-                i += 1;
-                const hoje = new Date().toISOString().slice(0, 10);
-                const daqui7dias = new Date();
-                daqui7dias.setDate(daqui7dias.getDate() + 7);
-                const limiteRisco = daqui7dias.toISOString().slice(0, 10);
-                const atrasado = p.status !== "Entregue" && p.previsaoEfetiva && p.previsaoEfetiva < hoje;
-                const emRisco = p.status !== "Entregue" && !atrasado && p.previsaoEfetiva && p.previsaoEfetiva <= limiteRisco;
-                const pausado = p.situacao === "Pausado";
-                const corLinhaEvento = p.statusEvento === "risco" ? "#FCEFC7" : undefined;
-                linhas.push(
-                  <tr key={p.id} style={{ borderBottom: `1px solid ${LINE}`, background: corLinhaEvento }} className="fx-row-hover">
-                    <td style={{ padding: "12px", color: TEXT_MUTED }}>
-                      {agrupado ? null : podeEditarAtribuicao && onReordenar && !ordenarPor ? (
-                        <div className="flex items-center gap-1">
-                          <span>{idxAtual + 1}</span>
-                          <div className="flex flex-col">
-                            <button onClick={() => mover(p.id, -1)} disabled={idxAtual === 0} style={{ color: idxAtual === 0 ? "#C9C2B0" : BRASS, lineHeight: 0 }} title="Mover pra cima">
-                              <ChevronUp size={13} />
-                            </button>
-                            <button onClick={() => mover(p.id, 1)} disabled={idxAtual === ordenadas.length - 1} style={{ color: idxAtual === ordenadas.length - 1 ? "#C9C2B0" : BRASS, lineHeight: 0 }} title="Mover pra baixo">
-                              <ChevronDown size={13} />
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        idxAtual + 1
-                      )}
-                    </td>
-                    <td onClick={() => onAbrir && onAbrir(p.id)} style={{ padding: "12px", cursor: onAbrir ? "pointer" : "default", whiteSpace: "nowrap" }}>
-                      {agrupado ? (
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 6,
-                            paddingLeft: 16,
-                            borderLeft: `1px solid ${LINE}`,
-                            marginLeft: 4,
-                            color: INK,
-                          }}
-                        >
-                          {p.tipoPeca}
-                        </span>
-                      ) : (
-                        <>
-                          <div className="flex items-center gap-1.5">
-                            <span style={{ fontWeight: 600 }}>{p.cliente || "Sem nome"}</span>
-                            <div
-                              title={`${p.percentual}% concluído — ${statusParaEtapa("alfaiataria", p.status).label}`}
-                              style={{ background: LINE, borderRadius: 3, height: 6, width: 56, flexShrink: 0 }}
-                            >
-                              <div style={{ width: `${p.percentual}%`, background: BRASS, height: 6, borderRadius: 3 }} />
-                            </div>
-                            {p.dataLimiteEvento && (
-                              <span
-                                className="flex items-center gap-1"
-                                title={`Data limite (evento): ${fmtData(p.dataLimiteEvento)}`}
-                                style={{
-                                  fontSize: 10,
-                                  fontWeight: 700,
-                                  color: p.statusEvento === "atrasado" ? VERMELHO : p.statusEvento === "risco" ? "#8A6A0C" : TEXT_MUTED,
-                                }}
-                              >
-                                <PartyPopper size={11} /> {fmtData(p.dataLimiteEvento)}
-                              </span>
-                            )}
-                          </div>
-                          {p.previsaoEfetiva && (
-                            <div
-                              style={{ fontSize: 10, color: atrasado ? VERMELHO : emRisco ? "#8A6A0C" : TEXT_MUTED, fontWeight: atrasado || emRisco ? 600 : 400 }}
-                              title={p.previsaoManual ? "Previsão definida manualmente" : "Estimativa — acompanha a fila/equipe automaticamente"}
-                            >
-                              {p.previsaoManual ? "prev." : "~ prev."} {fmtData(p.previsaoEfetiva)}
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </td>
-                    <td style={{ padding: "12px", whiteSpace: "nowrap" }}>{agrupado ? null : p.tipoPeca}</td>
-                    <td className="fx-mono" style={{ padding: "12px", color: BRASS, fontWeight: 700 }}>
-                      {p.percentual}%
-                    </td>
-                    <td className="fx-mono" style={{ padding: "12px", color: TEXT_MUTED, whiteSpace: "nowrap" }} title="Desde o dia que fechou o cliente — inclui espera na fila">
-                      {p.diasFila}d
-                    </td>
-                    <td className="fx-mono" style={{ padding: "12px", color: pausado ? BRASS : TEXT_MUTED, whiteSpace: "nowrap" }} title="Desde o início real da produção, descontando pausas">
-                      {p.diasProducao === null ? "—" : `${p.diasProducao}d`}
-                    </td>
-                    <td style={{ padding: "12px", whiteSpace: "nowrap" }}>
-                      {podeEditarAtribuicao ? (
-                        <select
-                          style={{ ...inputStyle, fontSize: 12, padding: "6px 8px", width: 96 }}
-                          value={p.prioridade}
-                          onChange={(e) => onCampo(p.id, "prioridade", e.target.value)}
-                        >
-                          <option>Normal</option>
-                          <option>Alta</option>
-                        </select>
-                      ) : (
-                        <Pill text={p.prioridade} style={p.prioridade === "Alta" ? { bg: "#F6E3D9", fg: VERMELHO } : { bg: "#EDEAE0", fg: TEXT_MUTED }} />
-                      )}
-                    </td>
-                    <td style={{ padding: "12px", whiteSpace: "nowrap" }}>
-                      {podeEditarAtribuicao || podeEditarResponsavel ? (
-                        <>
-                          <input
-                            style={{ ...inputStyle, fontSize: 12, padding: "6px 8px", width: 130 }}
-                            list="lista-responsaveis-producao"
-                            value={p.responsavel}
-                            onChange={(e) => onCampo(p.id, "responsavel", e.target.value)}
-                            placeholder="—"
-                          />
-                          <datalist id="lista-responsaveis-producao">
-                            {(responsaveisConhecidos || []).map((r) => (
-                              <option key={r} value={r} />
-                            ))}
-                          </datalist>
-                        </>
-                      ) : (
-                        <span style={{ color: TEXT_MUTED }}>{p.responsavel || "—"}</span>
-                      )}
-                    </td>
-                    <td style={{ padding: "12px", whiteSpace: "nowrap" }}>
-                      {p.status === "Entregue" ? (
-                        <Pill text="Entregue" style={{ bg: "#DCEBDD", fg: VERDE }} />
-                      ) : atrasado ? (
-                        <span className="flex items-center gap-1" style={{ color: VERMELHO, fontWeight: 600, fontSize: 12 }}>
-                          <AlertTriangle size={12} /> Atrasado
-                        </span>
-                      ) : (
-                        <select
-                          style={{ ...inputStyle, fontSize: 12, padding: "6px 8px", width: 132 }}
-                          value={p.situacao}
-                          onChange={(e) => onCampo(p.id, "situacao", e.target.value)}
-                        >
-                          {SITUACOES.map((s) => (
-                            <option key={s}>{s}</option>
-                          ))}
-                        </select>
-                      )}
-                    </td>
-                    <td style={{ padding: "12px", whiteSpace: "nowrap" }}>
-                      <select
-                        style={{ ...inputStyle, fontSize: 12, padding: "6px 8px", width: 158 }}
-                        value={p.status}
-                        onChange={(e) => onCampo(p.id, "status", e.target.value)}
-                      >
-                        {(podeEditarAtribuicao ? STATUS_ALFAIATARIA : STATUS_ALFAIATARIA.filter((s) => s !== "Entregue")).map((s) => (
-                          <option key={s}>{s}</option>
+                    )}
+                  </div>
+                  {p.previsaoEfetiva && (
+                    <div
+                      style={{ fontSize: 10, color: atrasado ? VERMELHO : emRisco ? "#8A6A0C" : TEXT_MUTED, fontWeight: atrasado || emRisco ? 600 : 400 }}
+                      title={p.previsaoManual ? "Previsão definida manualmente" : "Estimativa — acompanha a fila/equipe automaticamente"}
+                    >
+                      {p.previsaoManual ? "prev." : "~ prev."} {fmtData(p.previsaoEfetiva)}
+                    </div>
+                  )}
+                </td>
+                <td style={{ padding: "12px", whiteSpace: "nowrap" }}>{p.tipoPeca}</td>
+                <td className="fx-mono" style={{ padding: "12px", color: BRASS, fontWeight: 700 }}>
+                  {p.percentual}%
+                </td>
+                <td className="fx-mono" style={{ padding: "12px", color: TEXT_MUTED, whiteSpace: "nowrap" }} title="Desde o dia que fechou o cliente — inclui espera na fila">
+                  {p.diasFila}d
+                </td>
+                <td className="fx-mono" style={{ padding: "12px", color: pausado ? BRASS : TEXT_MUTED, whiteSpace: "nowrap" }} title="Desde o início real da produção, descontando pausas">
+                  {p.diasProducao === null ? "—" : `${p.diasProducao}d`}
+                </td>
+                <td style={{ padding: "12px", whiteSpace: "nowrap" }}>
+                  {podeEditarAtribuicao ? (
+                    <select
+                      style={{ ...inputStyle, fontSize: 12, padding: "6px 8px", width: 96 }}
+                      value={p.prioridade}
+                      onChange={(e) => onCampo(p.id, "prioridade", e.target.value)}
+                    >
+                      <option>Normal</option>
+                      <option>Alta</option>
+                    </select>
+                  ) : (
+                    <Pill text={p.prioridade} style={p.prioridade === "Alta" ? { bg: "#F6E3D9", fg: VERMELHO } : { bg: "#EDEAE0", fg: TEXT_MUTED }} />
+                  )}
+                </td>
+                <td style={{ padding: "12px", whiteSpace: "nowrap" }}>
+                  {podeEditarAtribuicao || podeEditarResponsavel ? (
+                    <>
+                      <input
+                        style={{ ...inputStyle, fontSize: 12, padding: "6px 8px", width: 130 }}
+                        list="lista-responsaveis-producao"
+                        value={p.responsavel}
+                        onChange={(e) => onCampo(p.id, "responsavel", e.target.value)}
+                        placeholder="—"
+                      />
+                      <datalist id="lista-responsaveis-producao">
+                        {(responsaveisConhecidos || []).map((r) => (
+                          <option key={r} value={r} />
                         ))}
-                      </select>
-                    </td>
-                    <td style={{ padding: "12px", whiteSpace: "nowrap" }}>
-                      {p.status === "Entregue" ? (
-                        <span style={{ fontSize: 11, color: TEXT_MUTED }}>{p.diasProducao !== null ? `${p.diasProducao}d de produção` : "—"}</span>
-                      ) : !p.dataInicioProducao ? (
-                        podeEditarAtribuicao ? (
-                          <div className="flex items-center gap-1">
-                            <input
-                              type="date"
-                              onChange={(e) => e.target.value && onCampo(p.id, "dataInicioProducao", e.target.value)}
-                              style={{ ...inputStyle, fontSize: 11, padding: "6px 8px", width: 124 }}
-                              title="Já estava em produção? Coloque a data real de início aqui"
-                            />
-                            <button
-                              onClick={() => onMarcarInicio(p.id)}
-                              className="flex items-center gap-1"
-                              style={{ background: "#EDEAE0", color: BRASS, padding: "6px 10px", borderRadius: 6, fontSize: 11, fontWeight: 600 }}
-                            >
-                              <Play size={11} /> Hoje
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => onMarcarInicio(p.id)}
-                            className="flex items-center gap-1"
-                            style={{ background: "#EDEAE0", color: BRASS, padding: "6px 10px", borderRadius: 6, fontSize: 11, fontWeight: 600 }}
-                          >
-                            <Play size={11} /> Início
-                          </button>
-                        )
-                      ) : (
-                        <div className="flex items-center gap-2 flex-wrap">
-                          {podeEditarAtribuicao && (
-                            <input
-                              type="date"
-                              value={p.dataInicioProducao}
-                              onChange={(e) => e.target.value && onCampo(p.id, "dataInicioProducao", e.target.value)}
-                              style={{ ...inputStyle, fontSize: 11, padding: "6px 8px", width: 124 }}
-                              title="Corrigir data de início"
-                            />
-                          )}
-                          {pausado ? (
-                            <button
-                              onClick={() => onRetomar(p.id)}
-                              className="flex items-center gap-1"
-                              style={{ background: "#DCEBDD", color: VERDE, padding: "6px 10px", borderRadius: 6, fontSize: 11, fontWeight: 600 }}
-                            >
-                              <Play size={11} /> Retomar
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() => {
-                                if (!podeEditarAtribuicao) return onPausar(p.id);
-                                const nota = window.prompt("Motivo da pausa (opcional):", "");
-                                if (nota !== null) onPausar(p.id, "outro", nota);
-                              }}
-                              className="flex items-center gap-1"
-                              style={{ background: "#F6E3D9", color: VERMELHO, padding: "6px 10px", borderRadius: 6, fontSize: 11, fontWeight: 600 }}
-                            >
-                              <Pause size={11} /> Pausar
-                            </button>
-                          )}
-                          {onDesfazerInicio && (
-                            <button
-                              onClick={() => onDesfazerInicio(p.id)}
-                              title="Desfazer início (clicou por engano)"
-                              style={{ color: TEXT_MUTED, fontSize: 10, textDecoration: "underline" }}
-                            >
-                              desfazer
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td style={{ padding: "12px", maxWidth: 170 }}>
-                      {podeEditarAtribuicao ? (
+                      </datalist>
+                    </>
+                  ) : (
+                    <span style={{ color: TEXT_MUTED }}>{p.responsavel || "—"}</span>
+                  )}
+                </td>
+                <td style={{ padding: "12px", whiteSpace: "nowrap" }}>
+                  {p.status === "Entregue" ? (
+                    <Pill text="Entregue" style={{ bg: "#DCEBDD", fg: VERDE }} />
+                  ) : atrasado ? (
+                    <span className="flex items-center gap-1" style={{ color: VERMELHO, fontWeight: 600, fontSize: 12 }}>
+                      <AlertTriangle size={12} /> Atrasado
+                    </span>
+                  ) : (
+                    <select
+                      style={{ ...inputStyle, fontSize: 12, padding: "6px 8px", width: 132 }}
+                      value={p.situacao}
+                      onChange={(e) => onCampo(p.id, "situacao", e.target.value)}
+                    >
+                      {SITUACOES.map((s) => (
+                        <option key={s}>{s}</option>
+                      ))}
+                    </select>
+                  )}
+                </td>
+                <td style={{ padding: "12px", whiteSpace: "nowrap" }}>
+                  <select
+                    style={{ ...inputStyle, fontSize: 12, padding: "6px 8px", width: 158 }}
+                    value={p.status}
+                    onChange={(e) => onCampo(p.id, "status", e.target.value)}
+                  >
+                    {(podeEditarAtribuicao ? STATUS_ALFAIATARIA : STATUS_ALFAIATARIA.filter((s) => s !== "Entregue")).map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                </td>
+                <td style={{ padding: "12px", whiteSpace: "nowrap" }}>
+                  {p.status === "Entregue" ? (
+                    <span style={{ fontSize: 11, color: TEXT_MUTED }}>{p.diasProducao !== null ? `${p.diasProducao}d de produção` : "—"}</span>
+                  ) : !p.dataInicioProducao ? (
+                    podeEditarAtribuicao ? (
+                      <div className="flex items-center gap-1">
                         <input
-                          style={{ ...inputStyle, fontSize: 11, padding: "6px 8px", width: 160 }}
-                          defaultValue={p.observacoes}
-                          onBlur={(e) => onCampo(p.id, "observacoes", e.target.value)}
-                          placeholder="Nota pro Ícaro…"
+                          type="date"
+                          onChange={(e) => e.target.value && onCampo(p.id, "dataInicioProducao", e.target.value)}
+                          style={{ ...inputStyle, fontSize: 11, padding: "6px 8px", width: 124 }}
+                          title="Já estava em produção? Coloque a data real de início aqui"
                         />
-                      ) : (
-                        <span style={{ fontSize: 11, color: TEXT_MUTED, display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={p.observacoes}>
-                          {p.observacoes || "—"}
-                        </span>
+                        <button
+                          onClick={() => onMarcarInicio(p.id)}
+                          className="flex items-center gap-1"
+                          style={{ background: "#EDEAE0", color: BRASS, padding: "6px 10px", borderRadius: 6, fontSize: 11, fontWeight: 600 }}
+                        >
+                          <Play size={11} /> Hoje
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => onMarcarInicio(p.id)}
+                        className="flex items-center gap-1"
+                        style={{ background: "#EDEAE0", color: BRASS, padding: "6px 10px", borderRadius: 6, fontSize: 11, fontWeight: 600 }}
+                      >
+                        <Play size={11} /> Início
+                      </button>
+                    )
+                  ) : (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {podeEditarAtribuicao && (
+                        <input
+                          type="date"
+                          value={p.dataInicioProducao}
+                          onChange={(e) => e.target.value && onCampo(p.id, "dataInicioProducao", e.target.value)}
+                          style={{ ...inputStyle, fontSize: 11, padding: "6px 8px", width: 124 }}
+                          title="Corrigir data de início"
+                        />
                       )}
-                    </td>
-                  </tr>
-                );
-              });
-
-              return <React.Fragment key={bloco.chave}>{linhas}</React.Fragment>;
-            });
-          })()}
+                      {pausado ? (
+                        <button
+                          onClick={() => onRetomar(p.id)}
+                          className="flex items-center gap-1"
+                          style={{ background: "#DCEBDD", color: VERDE, padding: "6px 10px", borderRadius: 6, fontSize: 11, fontWeight: 600 }}
+                        >
+                          <Play size={11} /> Retomar
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            if (!podeEditarAtribuicao) return onPausar(p.id);
+                            const nota = window.prompt("Motivo da pausa (opcional):", "");
+                            if (nota !== null) onPausar(p.id, "outro", nota);
+                          }}
+                          className="flex items-center gap-1"
+                          style={{ background: "#F6E3D9", color: VERMELHO, padding: "6px 10px", borderRadius: 6, fontSize: 11, fontWeight: 600 }}
+                        >
+                          <Pause size={11} /> Pausar
+                        </button>
+                      )}
+                      {onDesfazerInicio && (
+                        <button
+                          onClick={() => onDesfazerInicio(p.id)}
+                          title="Desfazer início (clicou por engano)"
+                          style={{ color: TEXT_MUTED, fontSize: 10, textDecoration: "underline" }}
+                        >
+                          desfazer
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </td>
+                <td style={{ padding: "12px", maxWidth: 170 }}>
+                  {podeEditarAtribuicao ? (
+                    <input
+                      style={{ ...inputStyle, fontSize: 11, padding: "6px 8px", width: 160 }}
+                      defaultValue={p.observacoes}
+                      onBlur={(e) => onCampo(p.id, "observacoes", e.target.value)}
+                      placeholder="Nota pro Ícaro…"
+                    />
+                  ) : (
+                    <span style={{ fontSize: 11, color: TEXT_MUTED, display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={p.observacoes}>
+                      {p.observacoes || "—"}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
           {ordenadas.length === 0 && (
             <tr>
               <td colSpan={12} style={{ padding: 24 }}>

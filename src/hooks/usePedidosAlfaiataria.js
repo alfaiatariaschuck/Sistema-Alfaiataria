@@ -125,7 +125,6 @@ function rowParaPeca(row) {
         metrosBaixados: t.metros_baixados ?? null,
       })),
     medidasNovas: !!row.medidas_novas,
-    grupoPedidoId: row.grupo_pedido_id || null,
   };
 }
 
@@ -217,12 +216,6 @@ export function usePedidosAlfaiataria() {
       const clienteId = await encontrarOuCriarCliente(p.cliente, { origem: p.origemCliente, indicadoPor: p.indicadoPor, indicadoPorCpf: p.indicadoPorCpf });
       const quantidade = Math.max(1, parseInt(p.quantidade, 10) || 1);
       const idsNovos = [];
-      // Peças do mesmo lançamento (quantidade > 1) compartilham um
-      // grupo_pedido_id (o id da primeira) — só pra agrupar visualmente no
-      // Controle de Produção (ver TabelaControleProducao). Não duplica
-      // nenhum estado: cada peça continua com seu próprio tecido, status,
-      // prova e entrega, igual sempre foi.
-      let grupoPedidoId = null;
 
       for (let i = 0; i < quantidade; i++) {
         const { data: pecaRow, error } = await supabase
@@ -254,18 +247,11 @@ export function usePedidosAlfaiataria() {
             medidas_novas: !!p.medidasNovas,
             tecido_chegou: false,
             status_tecido: "aguardando",
-            grupo_pedido_id: grupoPedidoId,
           })
           .select("id")
           .single();
         if (error) throw error;
         idsNovos.push(pecaRow.id);
-
-        if (i === 0 && quantidade > 1) {
-          grupoPedidoId = pecaRow.id;
-          const { error: errGrupo } = await supabase.from("pedidos_alfaiataria").update({ grupo_pedido_id: grupoPedidoId }).eq("id", pecaRow.id);
-          if (errGrupo) throw errGrupo;
-        }
 
         const tecidosParaInserir = (p.tecidos || [])
           .filter((t) => t.codigo || t.fornecedor || t.numero || t.nomenclatura || t.metragem || t.valorMetro)
