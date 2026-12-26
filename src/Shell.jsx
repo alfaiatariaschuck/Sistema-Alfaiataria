@@ -112,6 +112,9 @@ import Metas from "./pages/Metas";
 import VendedorGestao from "./pages/VendedorGestao";
 import BuscaGlobal from "./components/BuscaGlobal";
 import CalendarioProvas from "./components/CalendarioProvas";
+import { supabase } from "./supabaseClient";
+
+const MESES_ANIVERSARIO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
 const NAV = [
   { id: "provador", label: "Provador de Tecidos", icon: Camera, primary: true, grupo: "Provador de Tecidos" },
@@ -341,6 +344,27 @@ export default function Shell() {
         } else if (m.type === "provador:remove") {
           await st.remover(m.payload.id);
           reply({});
+        } else if (m.type === "provador:aniversariantes") {
+          // Mesma fonte/critério do card "Aniversariantes do mês" (Painel
+          // Camisaria) — clientes_dados_pessoais só é legível pelo dono via
+          // RLS, então um login de costureira simplesmente não recebe nada
+          // aqui (sem checar papel na mão, a própria RLS já resolve isso).
+          const { data } = await supabase
+            .from("clientes_dados_pessoais")
+            .select("data_nascimento, clientes(nome)")
+            .not("data_nascimento", "is", null);
+          const hoje = new Date();
+          const mesAtual = hoje.getMonth();
+          const diaAtual = hoje.getDate();
+          const lista = (data || [])
+            .map((row) => {
+              const [, mes, dia] = row.data_nascimento.split("-").map((n) => parseInt(n, 10));
+              return { nome: row.clientes?.nome || "—", mes: mes - 1, dia };
+            })
+            .filter((c) => c.mes === mesAtual)
+            .sort((a, b) => a.dia - b.dia)
+            .map((c) => ({ ...c, hoje: c.dia === diaAtual }));
+          reply({ lista, mesNome: MESES_ANIVERSARIO[mesAtual] });
         } else if (m.type === "provador:enviar") {
           const ctx = st.modal;
           if (!ctx || !ctx.id) {

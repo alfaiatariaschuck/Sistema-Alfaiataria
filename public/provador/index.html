@@ -35,6 +35,10 @@ button,input,select{font:inherit;color:inherit}
 .mark small{font-family:var(--f-display);font-size:9.5px;letter-spacing:.42em;padding-left:.42em;margin-top:5px}
 .top .ttl{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);text-align:right}
 
+.aniv-aviso{max-width:1240px;margin:12px auto 0;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--soft);border-left:3px solid var(--brass);border-radius:4px;padding:9px 14px;font-size:13px;color:var(--ink)}
+.aniv-aviso button{border:0;background:transparent;font-size:17px;line-height:1;color:var(--muted);cursor:pointer;padding:0 2px}
+.aniv-aviso button:hover{color:var(--ink)}
+
 .app{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:32px;padding-top:24px;align-items:start}
 @media (max-width:860px){.app{grid-template-columns:minmax(0,1fr);gap:20px}}
 
@@ -180,6 +184,11 @@ textarea.inp{padding:10px 12px;min-height:84px;resize:vertical;line-height:1.4;f
   <div class="mark" aria-label="Schuck Alfaiataria"><b>SCHUCK</b><small>ALFAIATARIA</small></div>
   <div class="ttl">Provador<br>de tecidos</div>
 </header>
+
+<div class="aniv-aviso" id="aniv-aviso" hidden>
+  <span id="aniv-txt"></span>
+  <button type="button" id="aniv-fechar" aria-label="Fechar aviso">×</button>
+</div>
 
 <main class="app">
   <section class="stage" aria-label="Visualização da peça">
@@ -946,6 +955,24 @@ function bridgeCall(type, payload){
   });
 }
 
+// Avisinho de aniversariantes do mês — só aparece quando aberto dentro do
+// sistema (bridge) e só pro dono (o sistema já filtra pela RLS de
+// clientes_dados_pessoais; login de costureira simplesmente não recebe nada).
+async function carregarAniversariantes(){
+  try{
+    const ok = await checkBridge();
+    if(!ok) return;
+    const { lista, mesNome } = await bridgeCall('provador:aniversariantes');
+    if(!lista || !lista.length) return;
+    const nomes = lista.map(c => c.nome + ' (' + String(c.dia).padStart(2,'0') + ')').join(', ');
+    const hojeNomes = lista.filter(c => c.hoje).map(c => c.nome);
+    const prefixo = hojeNomes.length ? ('🎉 Hoje é aniversário de ' + hojeNomes.join(', ') + '! · ') : '';
+    $('aniv-txt').textContent = '🎂 ' + prefixo + 'Aniversariantes de ' + mesNome + ': ' + nomes;
+    $('aniv-aviso').hidden = false;
+  }catch(e){ /* sem ponte (aberto fora do sistema) ou RLS sem acesso — sem aviso, sem problema */ }
+}
+$('aniv-fechar').onclick = ()=>{ $('aniv-aviso').hidden = true };
+
 /* ---------- armazenamento ---------- */
 async function initStore(){
   try{ [db, assets, downloads] = await Promise.all(['db','assets','downloads'].map(n=>window.claude?.use ? window.claude.use(n) : null)) }catch(e){}
@@ -1705,6 +1732,7 @@ renderModels(); renderCompare(); setSource('cat'); renderSwatches();
   }
 })();
 initStore();
+carregarAniversariantes();
 if(ATTACH_MODE) enableAttachUI();
 })();
 </script>
