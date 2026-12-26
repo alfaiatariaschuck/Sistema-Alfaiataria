@@ -47,6 +47,7 @@ function montarLinhas(pedidos, pecas, planos, custoAviamentosPorPecaBase, custoP
         statusPagamento: status,
         pendente,
         formaPagamento: p.formaPagamento,
+        valorLiquidoRecebido: p.valorLiquidoRecebido,
         status: p.status,
         origemId: p.id,
       };
@@ -69,6 +70,7 @@ function montarLinhas(pedidos, pecas, planos, custoAviamentosPorPecaBase, custoP
         statusPagamento: status,
         pendente,
         formaPagamento: pl.formaPagamento,
+        valorLiquidoRecebido: pl.valorLiquidoRecebido,
         status: "Venda do plano",
         origemId: null,
       };
@@ -97,6 +99,7 @@ function montarLinhas(pedidos, pecas, planos, custoAviamentosPorPecaBase, custoP
         statusPagamento: status,
         pendente,
         formaPagamento: p.formaPagamento,
+        valorLiquidoRecebido: p.valorLiquidoRecebido,
         status: p.status,
         tipoSaida: p.tipoSaida,
         origemId: p.id,
@@ -146,6 +149,16 @@ export default function Consolidado({ pedidos, pecas, planos, irPara, irParaPeca
   const totalPecas = filtrados.reduce((s, l) => s + (l.quantidade || 0), 0);
   const totalVendido = filtrados.reduce((s, l) => s + (l.valor || 0), 0);
   const totalCusto = filtrados.reduce((s, l) => s + (l.custo || 0), 0);
+
+  // Taxa de maquininha paga no filtro atual — diferença entre o valor
+  // vendido e o valor líquido que de fato caiu na conta, pra quem
+  // preencheu (ver TaxaCartaoRecebido no pedido/peça/plano). Fica
+  // escondido (em vez de "R$ 0,00") quando ninguém preencheu ainda, pra
+  // não parecer que não teve taxa nenhuma.
+  const comLiquidoInformado = filtrados.filter(
+    (l) => l.valorLiquidoRecebido !== "" && l.valorLiquidoRecebido != null && !isNaN(parseFloat(l.valorLiquidoRecebido))
+  );
+  const taxaCartaoTotal = comLiquidoInformado.reduce((s, l) => s + Math.max(0, l.valor - parseFloat(l.valorLiquidoRecebido)), 0);
   const margem = totalVendido - totalCusto;
   const totalPendente = filtrados.reduce((s, l) => s + (l.pendente || 0), 0);
   const ticketMedio = totalPecas ? totalVendido / totalPecas : 0;
@@ -251,6 +264,14 @@ export default function Consolidado({ pedidos, pecas, planos, irPara, irParaPeca
         <StatCard label="A receber (pendente)" value={brl(totalPendente)} icon={Wallet} />
         <StatCard label="Ticket médio (peça)" value={brl(ticketMedio)} icon={TrendingUp} />
         <StatCard label="Clientes no período" value={totalClientes} icon={Users} />
+        {comLiquidoInformado.length > 0 && (
+          <StatCard
+            label={`Taxa de maquininha (${comLiquidoInformado.length} de ${filtrados.length} com valor líquido informado)`}
+            value={brl(taxaCartaoTotal)}
+            icon={Wallet}
+            accent="#9C4A1E"
+          />
+        )}
       </div>
 
       {porTipoPeca.length > 0 && (
