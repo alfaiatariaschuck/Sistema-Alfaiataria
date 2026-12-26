@@ -146,8 +146,9 @@ const NAV = [
   { id: "tecidos-alfaiataria", label: "Tecidos Alfaiataria", icon: Ruler, primary: false, grupo: "Alfaiataria" },
   { id: "relatorio-alfaiataria", label: "Relatório Alfaiataria", icon: FileText, primary: false, grupo: "Alfaiataria" },
 
-  { id: "painel-sapatos", label: "Painel Sapatos", icon: Footprints, primary: true, grupo: "Sapatos" },
-  { id: "novo-pedido-sapatos", label: "Novo Pedido Sapatos", icon: Plus, primary: true, grupo: "Sapatos" },
+  // Aba Sapatos tirada do menu — parceria pausada por enquanto (pedido do
+  // Tales, 26/12/2026). Dado e código ficam intactos, é só reativar essas
+  // 2 linhas (+ "Sapatos" em GRUPOS_NAV) se a parceria voltar.
 
   { id: "compras", label: "Compras", icon: ShoppingCart, primary: true, grupo: "Geral" },
   { id: "estoque-camisaria", label: "Estoque de Tecido", icon: PackageCheck, primary: false, grupo: "Geral" },
@@ -174,7 +175,7 @@ const NAV = [
   { id: "backup", label: "Backup", icon: ShieldCheck, primary: false, grupo: "Sistema" },
   { id: "config", label: "Configurações", icon: Settings, primary: false, grupo: "Sistema" },
 ];
-const GRUPOS_NAV = ["Provador de Tecidos", "Orçamento", "Camisaria", "Alfaiataria", "Sapatos", "Geral", "Sistema"];
+const GRUPOS_NAV = ["Provador de Tecidos", "Orçamento", "Camisaria", "Alfaiataria", "Geral", "Sistema"];
 const NAV_PRIMARIA = NAV.filter((n) => n.primary);
 const NAV_SECUNDARIA = NAV.filter((n) => !n.primary);
 
