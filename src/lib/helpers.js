@@ -31,6 +31,30 @@ export function comprometidoCostureiraNoMes(pedidos, costureira, mes) {
     .reduce((s, p) => s + (parseFloat(p.quantidade) || 0), 0);
 }
 
+// Quanto ainda falta entregar pra uma costureira, somando TODO pedido
+// aberto dela (não só o mês atual) — mesma conta que o próprio painel
+// dela (ShellCostureira) já faz pra ela mesma, só que aqui é por
+// costureira específica, pro controle do Tales.
+export function saldoPendenteCostureira(pedidos, costureira) {
+  return (pedidos || [])
+    .filter((p) => (p.costureira || "Fabiana") === costureira && !statusPedidoSemVenda(p.status))
+    .reduce((s, p) => s + Math.max(0, (parseFloat(p.quantidade) || 0) - (parseFloat(p.qtEntregue) || 0)), 0);
+}
+
+// Prazo médio pra zerar a fila dela no ritmo da meta mensal (capacidade
+// ÷ 30 dias) — pedido do Tales (29/12/2026): "quanto tem pendente pra
+// entregar, e isso vai me gerar um prazo médio pra entrega de tudo".
+// Não é o tempo médio histórico de 1 peça (isso já existe em
+// temposMediosProducao) — é a fila inteira dividida pela capacidade dela,
+// pra saber até quando o que já está pendente demora pra sair.
+export function prazoMedioEntregaCostureira(pedidos, costureira, meta) {
+  if (!(meta > 0)) return null;
+  const saldo = saldoPendenteCostureira(pedidos, costureira);
+  const capacidadeDiaria = meta / 30;
+  const dias = capacidadeDiaria > 0 ? Math.ceil(saldo / capacidadeDiaria) : null;
+  return { saldo, dias };
+}
+
 // 🟢 até 80% da meta, 🟡 80–100%, 🔴 acima de 100% — mesma lógica de cor
 // usada na rotina semanal de caixa, reaproveitada aqui pro aviso de
 // capacidade por costureira.
