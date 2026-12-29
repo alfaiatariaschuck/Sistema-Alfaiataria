@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, Download, FileText, Package, Printer, Shirt,
 import { Card, Empty, Field, PageTitle, Pill, StatCard } from "../components/ui";
 import { FORMAS_PAGAMENTO, PAG_STYLE, TEXT_MUTED, inputStyle } from "../lib/constants";
 import { brl, fmtData, statusPedidoSemVenda } from "../lib/helpers";
+import { buscarDadosPessoaisClientes } from "../lib/clientes";
 import RelatorioImprimivel from "./RelatorioImprimivel";
 
 export default function Relatorio({ pedidos, planos }) {
@@ -11,6 +12,7 @@ export default function Relatorio({ pedidos, planos }) {
   const [forma, setForma] = useState("Todas");
   const [status, setStatus] = useState(null);
   const [mostrarPDF, setMostrarPDF] = useState(false);
+  const [exportandoContabilidade, setExportandoContabilidade] = useState(false);
 
   // Pedidos comuns entram normal, exceto Doação (não é venda) e os que vieram
   // de emissão de plano de assinatura (esses não geram receita nova — o
@@ -21,10 +23,12 @@ export default function Relatorio({ pedidos, planos }) {
     .filter((pl) => pl.dataVenda && (parseFloat(pl.valorReceber) || 0) > 0)
     .map((pl) => ({
       id: "plano-" + pl.id,
+      clienteId: pl.clienteId,
       cliente: pl.cliente,
       dataPedido: pl.dataVenda,
       quantidade: pl.quantidade,
       formaPagamento: pl.formaPagamento,
+      valorLiquidoRecebido: pl.valorLiquidoRecebido,
       aReceber: { valor: pl.valorReceber, statusPagamento: pl.statusPagamentoVenda || "Pendente" },
     }));
 
@@ -87,6 +91,73 @@ export default function Relatorio({ pedidos, planos }) {
       setStatus({ ok: true, msg: "Relatório baixado — pode abrir direto no Excel/Sheets e mandar pra contabilidade." });
     } catch {
       setStatus({ ok: false, msg: "O download não funcionou aqui — tente novamente ou peça pra eu gerar de outra forma." });
+    }
+  }
+
+  // Exportação completa pra contabilidade lançar os impostos — 1 arquivo
+  // só com tudo que antes precisava entrar pedido por pedido pra ver
+  // (pedido do Tales, 29/12/2026): valor vendido, o que já tem de dado do
+  // cliente (CPF/CNPJ, nome, endereço — o que não tiver preenchido fica
+  // em branco, não impede o resto da linha de sair) e a forma/status de
+  // pagamento. Busca os dados pessoais de todo mundo do período numa
+  // query só (buscarDadosPessoaisClientes), não 1 por 1.
+  async function exportarContabilidade() {
+    setExportandoContabilidade(true);
+    try {
+      const clienteIds = filtrados.map((p) => p.clienteId);
+      const dadosPorCliente = await buscarDadosPessoaisClientes(clienteIds);
+      const linhas = [
+        [
+          "Data do Pedido",
+          "Cliente",
+          "CPF",
+          "CNPJ",
+          "Razão Social",
+          "Endereço",
+          "Telefone",
+          "Email",
+          "Quantidade",
+          "Valor Vendido (R$)",
+          "Valor Líquido Recebido (R$)",
+          "Forma de Pagamento",
+          "Status do Pagamento",
+        ].join(";"),
+        ...filtrados.map((p) => {
+          const dp = dadosPorCliente.get(p.clienteId) || {};
+          return [
+            fmtData(p.dataPedido),
+            (p.cliente || "").replace(/;/g, ","),
+            dp.cpf || "",
+            dp.cnpj || "",
+            (dp.razaoSocial || "").replace(/;/g, ","),
+            (dp.endereco || "").replace(/;/g, ","),
+            dp.telefone || "",
+            dp.email || "",
+            p.quantidade,
+            (parseFloat(p.aReceber.valor) || 0).toFixed(2).replace(".", ","),
+            p.valorLiquidoRecebido !== undefined && p.valorLiquidoRecebido !== null && p.valorLiquidoRecebido !== ""
+              ? parseFloat(p.valorLiquidoRecebido).toFixed(2).replace(".", ",")
+              : "",
+            p.formaPagamento || "—",
+            p.aReceber.statusPagamento,
+          ].join(";");
+        }),
+      ];
+      const csv = "﻿" + linhas.join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `contabilidade-${dataIni || "inicio"}_a_${dataFim || "hoje"}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setStatus({ ok: true, msg: "Arquivo pra contabilidade baixado — já com CPF/endereço de quem tiver cadastrado. Quem não tiver fica em branco nessas colunas, o resto da linha sai normal." });
+    } catch {
+      setStatus({ ok: false, msg: "Não consegui buscar os dados dos clientes agora — tente de novo." });
+    } finally {
+      setExportandoContabilidade(false);
     }
   }
 
@@ -161,6 +232,23 @@ export default function Relatorio({ pedidos, planos }) {
           style={{ background: "transparent", border: "1px solid #DAD7D0", color: "#15161A", padding: "9px 18px", borderRadius: 8, fontWeight: 600, fontSize: 13 }}
         >
           <Printer size={15} /> Exportar PDF
+        </button>
+        <button
+          onClick={exportarContabilidade}
+          disabled={exportandoContabilidade || filtrados.length === 0}
+          className="flex items-center gap-2"
+          title="1 arquivo só, com valor vendido + CPF/CNPJ/endereço de cada cliente (o que já estiver cadastrado) — pra mandar pra contabilidade sem entrar pedido por pedido"
+          style={{
+            background: "#7E8B98",
+            color: "#FFF",
+            padding: "9px 18px",
+            borderRadius: 8,
+            fontWeight: 600,
+            fontSize: 13,
+            opacity: exportandoContabilidade || filtrados.length === 0 ? 0.6 : 1,
+          }}
+        >
+          <Download size={15} /> {exportandoContabilidade ? "Gerando…" : "Exportar p/ Contabilidade (c/ CPF e endereço)"}
         </button>
       </div>
 

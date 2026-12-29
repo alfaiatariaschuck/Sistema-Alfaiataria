@@ -255,6 +255,33 @@ export async function buscarDadosPessoaisCliente(clienteId) {
   };
 }
 
+// Mesma coisa que buscarDadosPessoaisCliente, mas pra vários clientes de
+// uma vez (1 query só) — usado no Relatório pra contabilidade, que
+// precisa de CPF/endereço de todo mundo do período, não de 1 cliente só.
+// Devolve um Map clienteId -> dados (mesmo formato de buscarDadosPessoaisCliente).
+export async function buscarDadosPessoaisClientes(clienteIds) {
+  const idsUnicos = [...new Set((clienteIds || []).filter(Boolean))];
+  if (idsUnicos.length === 0) return new Map();
+  const { data } = await supabase.from("clientes_dados_pessoais").select("*").in("cliente_id", idsUnicos);
+  const mapa = new Map();
+  (data || []).forEach((row) => {
+    mapa.set(row.cliente_id, {
+      tipoPessoa: row.tipo_pessoa || "PF",
+      telefone: row.telefone || "",
+      email: row.email || "",
+      dataNascimento: row.data_nascimento || "",
+      endereco: row.endereco || "",
+      cep: row.cep || "",
+      cpf: row.cpf || "",
+      cnpj: row.cnpj || "",
+      razaoSocial: row.razao_social || "",
+      observacoes: row.observacoes || "",
+      consentimento: !!row.consentimento,
+    });
+  });
+  return mapa;
+}
+
 // Só grava se pelo menos um campo foi preenchido — não cria uma linha vazia
 // na tabela toda vez que um pedido é lançado sem dado pessoal nenhum.
 export async function salvarDadosPessoaisCliente(clienteId, dados) {
