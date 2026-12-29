@@ -19,12 +19,12 @@ export function statusPedidoSemVenda(status) {
   return status === "Doação" || status === "Entregue Doação" || status === "Entregue Uso Pessoal";
 }
 
-// Quantas camisas já foram COMPROMETIDAS (lançadas, não só entregues) pra
-// uma costureira num mês — soma a quantidade de todo pedido lançado no
-// mês (pela data do pedido), exceto doação/uso pessoal (não é produção
-// "real" pra efeito de capacidade). Pedido do Tales (28/12/2026): o aviso
-// de meta por costureira conta o que foi prometido pra ela produzir, não
-// só o que já saiu.
+// Quantas camisas o Tales já VENDEU e atribuiu pra uma costureira num mês
+// — soma a quantidade de todo pedido com data de venda (dataPedido)
+// naquele mês, exceto doação/uso pessoal (não é venda de verdade). Não é
+// o que ela já produziu/entregou — é o que entrou pra fila dela, que é o
+// que gera backlog se passar da capacidade (pedido do Tales, 29/12/2026:
+// "não é camisas produzidas por ela, e sim camisas vendidas por mim").
 export function comprometidoCostureiraNoMes(pedidos, costureira, mes) {
   return (pedidos || [])
     .filter((p) => (p.costureira || "Fabiana") === costureira && !statusPedidoSemVenda(p.status) && (p.dataPedido || "").slice(0, 7) === mes)

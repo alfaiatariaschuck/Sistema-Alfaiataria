@@ -15,27 +15,32 @@ const ESTILO_NIVEL = {
   estourado: { bg: VERMELHO_BG, fg: VERMELHO },
 };
 
-// Aviso de capacidade produtiva da costureira — só pro controle do Tales
-// (pedido dele, 28/12/2026: "importante que isso fica somente pro meu
-// controle, somente pro meu login"). Nunca renderizar isso num lugar que
-// a própria costureira acesse (ShellCostureira não importa esse
-// componente, nem deve passar a importar).
+// Aviso de capacidade de ENTREGA da costureira — não é o que ela produziu,
+// é o que o Tales já VENDEU e atribuiu pra ela no mês (comprometidoCostureiraNoMes
+// soma pela data do pedido/venda, não pela produção). Pedido dele
+// (29/12/2026): "não é camisas produzidas por ela, e sim camisas vendidas
+// por mim" — se ele vende 80 e a capacidade dela é 70, sobra 10 de
+// backlog, e é isso que esse aviso precisa deixar claro. Só pro controle
+// dele (pedido de 28/12: "fica somente pro meu login") — nunca
+// renderizar num lugar que a própria costureira acesse (ShellCostureira
+// não importa esse componente, nem deve passar a importar).
 export function metaProducaoCostureira(pedidos, costureira, mes, quantidadeExtra = 0) {
   const meta = META_PRODUCAO_COSTUREIRA[costureira] || 0;
-  const comprometido = comprometidoCostureiraNoMes(pedidos, costureira, mes) + (parseFloat(quantidadeExtra) || 0);
-  const nivel = nivelMetaProducao(comprometido, meta);
-  const percentual = meta > 0 ? Math.round((comprometido / meta) * 100) : 0;
-  return { meta, comprometido, nivel, percentual };
+  const vendido = comprometidoCostureiraNoMes(pedidos, costureira, mes) + (parseFloat(quantidadeExtra) || 0);
+  const nivel = nivelMetaProducao(vendido, meta);
+  const percentual = meta > 0 ? Math.round((vendido / meta) * 100) : 0;
+  const backlog = Math.max(0, vendido - meta);
+  return { meta, vendido, nivel, percentual, backlog };
 }
 
 export default function AvisoMetaCostureira({ pedidos, costureira, mes, quantidadeExtra = 0 }) {
-  const { meta, comprometido, nivel, percentual } = metaProducaoCostureira(pedidos, costureira, mes, quantidadeExtra);
+  const { meta, vendido, nivel, percentual, backlog } = metaProducaoCostureira(pedidos, costureira, mes, quantidadeExtra);
   if (!(meta > 0)) return null;
   const estilo = ESTILO_NIVEL[nivel] || ESTILO_NIVEL.tranquilo;
   return (
     <span
       className="fx-mono"
-      title={`Meta de ${costureira}: ${meta} camisas/mês`}
+      title={`Capacidade de entrega de ${costureira}: ${meta} camisas/mês`}
       style={{
         display: "inline-block",
         background: estilo.bg,
@@ -47,7 +52,8 @@ export default function AvisoMetaCostureira({ pedidos, costureira, mes, quantida
         whiteSpace: "nowrap",
       }}
     >
-      {comprometido}/{meta} camisas comprometidas este mês ({percentual}%){nivel === "estourado" ? " — estourou a meta" : ""}
+      {vendido}/{meta} camisas vendidas pra {costureira} este mês ({percentual}%)
+      {nivel === "estourado" ? ` — ${backlog} de backlog pro mês seguinte` : ""}
     </span>
   );
 }
