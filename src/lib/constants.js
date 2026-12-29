@@ -92,6 +92,13 @@ export const TIPOS_SAIDA_PECA = ["Venda", "Doação", "Permuta", "Uso próprio"]
 // suficiente — os seletores de pedido e os painéis seguem essa lista.
 export const COSTUREIRAS = ["Fabiana", "Cleci", "Aline"];
 
+// Meta de capacidade produtiva por costureira (camisas/mês) — pedido do
+// Tales (28/12/2026): "não adianta eu botar 80, 90 na Fabi, porque a
+// capacidade produtiva dela é 70 por mês". Usado pro aviso de quanto já
+// foi comprometido do mês dela (NovoPedido) e no comparativo agregado
+// (ComparativoCosteiras, só visão do Tales).
+export const META_PRODUCAO_COSTUREIRA = { Fabiana: 70, Cleci: 35, Aline: 35 };
+
 // Tipos de saída que consomem tecido/mão de obra de verdade mas não são
 // venda pra cliente pagante — não contam em faturamento, quantidade
 // vendida nem meta, mas o custo de produção continua contando normal (a

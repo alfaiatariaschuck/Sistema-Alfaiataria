@@ -2,7 +2,8 @@ import React from "react";
 import { GitCompare } from "lucide-react";
 import { Card } from "./ui";
 import { TEXT_MUTED, LINE, BRASS, COSTUREIRAS } from "../lib/constants";
-import { statusPedidoSemVenda, tempoMedioProducaoGenerico } from "../lib/helpers";
+import { hojeISO, statusPedidoSemVenda, tempoMedioProducaoGenerico } from "../lib/helpers";
+import AvisoMetaCostureira from "./AvisoMetaCostureira";
 
 // Comparativo entre os ateliês de camisaria — só aparece no Painel
 // Camisaria agregado (visão do Tales), nunca nos painéis individuais de
@@ -10,6 +11,7 @@ import { statusPedidoSemVenda, tempoMedioProducaoGenerico } from "../lib/helpers
 // verdade, a coluna dela fica em "—" naturalmente (sem pedido nenhum
 // com esse nome ainda).
 export default function ComparativoCosteiras({ pedidos }) {
+  const mesAtual = hojeISO().slice(0, 7);
   const linhas = COSTUREIRAS.map((nome) => {
     const doAteie = (pedidos || []).filter((p) => (p.costureira || "Fabiana") === nome && !statusPedidoSemVenda(p.status));
     const entregues = doAteie.filter((p) => p.status === "Entregue");
@@ -29,7 +31,8 @@ export default function ComparativoCosteiras({ pedidos }) {
             <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>{l.nome}</div>
             <div style={{ fontSize: 12, color: TEXT_MUTED }}>{l.qtdPedidos} pedido(s)</div>
             <div style={{ fontSize: 12, color: TEXT_MUTED }}>{l.qtdEntregue} camisa(s) entregue(s)</div>
-            <div style={{ fontSize: 12, color: TEXT_MUTED }}>Tempo médio de produção: {l.tempoMedio !== null ? `${l.tempoMedio}d` : "—"}</div>
+            <div style={{ fontSize: 12, color: TEXT_MUTED, marginBottom: 8 }}>Tempo médio de produção: {l.tempoMedio !== null ? `${l.tempoMedio}d` : "—"}</div>
+            <AvisoMetaCostureira pedidos={pedidos} costureira={l.nome} mes={mesAtual} />
           </div>
         ))}
       </div>

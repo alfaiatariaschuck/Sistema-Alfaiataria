@@ -19,6 +19,29 @@ export function statusPedidoSemVenda(status) {
   return status === "Doação" || status === "Entregue Doação" || status === "Entregue Uso Pessoal";
 }
 
+// Quantas camisas já foram COMPROMETIDAS (lançadas, não só entregues) pra
+// uma costureira num mês — soma a quantidade de todo pedido lançado no
+// mês (pela data do pedido), exceto doação/uso pessoal (não é produção
+// "real" pra efeito de capacidade). Pedido do Tales (28/12/2026): o aviso
+// de meta por costureira conta o que foi prometido pra ela produzir, não
+// só o que já saiu.
+export function comprometidoCostureiraNoMes(pedidos, costureira, mes) {
+  return (pedidos || [])
+    .filter((p) => (p.costureira || "Fabiana") === costureira && !statusPedidoSemVenda(p.status) && (p.dataPedido || "").slice(0, 7) === mes)
+    .reduce((s, p) => s + (parseFloat(p.quantidade) || 0), 0);
+}
+
+// 🟢 até 80% da meta, 🟡 80–100%, 🔴 acima de 100% — mesma lógica de cor
+// usada na rotina semanal de caixa, reaproveitada aqui pro aviso de
+// capacidade por costureira.
+export function nivelMetaProducao(comprometido, meta) {
+  if (!(meta > 0)) return "sem-meta";
+  const percentual = (comprometido / meta) * 100;
+  if (percentual > 100) return "estourado";
+  if (percentual >= 80) return "atencao";
+  return "tranquilo";
+}
+
 // Rótulo "Doação"/"Uso Pessoal" pra mostrar sempre, mesmo durante a
 // produção — não só quando o pedido já chegou no status terminal. O
 // campo semVendaTipo é marcado na hora (sem travar o status na etapa

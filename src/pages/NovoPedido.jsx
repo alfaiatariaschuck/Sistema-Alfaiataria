@@ -10,7 +10,8 @@ import CampoAutocomplete from "../components/CampoAutocomplete";
 import AvisoClienteParecido from "../components/AvisoClienteParecido";
 import TaxaCartaoRecebido from "../components/TaxaCartaoRecebido";
 import { BRASS, BRASS_SOFT, COSTUREIRAS, DESC_CAMPOS, FORMAS_PAGAMENTO, FORNECEDORES_TECIDO, INK, INK_SOFT, LINE, MEDIDA_LABELS, ORIGENS_CLIENTE, TEXT_MUTED, inputStyle, rotuloMedida } from "../lib/constants";
-import { finalDaMedida, somarDias, statusDividido, temposMediosProducao, totalDividido, valorMetroDoEstoque } from "../lib/helpers";
+import { finalDaMedida, hojeISO, somarDias, statusDividido, temposMediosProducao, totalDividido, valorMetroDoEstoque } from "../lib/helpers";
+import AvisoMetaCostureira from "../components/AvisoMetaCostureira";
 import { pedidoVazio } from "../hooks/usePedidos";
 import { buscarDadosPessoaisCliente } from "../lib/clientes";
 import { useConfigPrecoCamisa } from "../hooks/useConfigPrecoCamisa";
@@ -444,6 +445,14 @@ export default function NovoPedido({
                   Mesma de quando o cliente comprou antes — já tem o molde pronto. Troque se precisar.
                 </span>
               )}
+              <div className="mt-1.5">
+                <AvisoMetaCostureira
+                  pedidos={pedidos}
+                  costureira={p.costureira}
+                  mes={hojeISO().slice(0, 7)}
+                  quantidadeExtra={p.quantidade}
+                />
+              </div>
             </Field>
             <div className="fx-serif mb-2" style={{ fontSize: 14, fontWeight: 600 }}>
               Valor a pagar à {p.costureira}
